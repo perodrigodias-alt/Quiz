@@ -89,10 +89,10 @@ button:disabled{opacity:.55;cursor:default}
 .op.errada{border-color:var(--erro);background:var(--erro2)}.op.errada span{background:var(--erro)}
 .pedirdica small{display:block;font-weight:400;margin-top:2px}.dica{margin-top:12px;padding:12px 14px;border-radius:14px;background:#fff6dc;border:1.5px solid #e0bf62}
 .op:disabled{opacity:1}.op.fora{opacity:.55}
-/* tocou e está esperando a planilha: a escolhida fica marcada, com a rodinha no lugar da letra */
+/* tocou e está esperando a planilha: a letra da escolhida vira o rosto do Padre do Quiz, com o círculo girando em volta (pedido dele, 23/12/2026) */
 .op.vendo{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,#fff);box-shadow:0 0 0 2px var(--c)}
-.op.vendo span{color:transparent;position:relative}.op.vendo span::after,.roda{content:"";width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite}
-.op.vendo span::after{position:absolute;inset:0;margin:auto;color:#fff}.roda{display:inline-block;vertical-align:-3px;margin-right:10px}
+.op.vendo span{color:transparent;position:relative;width:44px;height:44px;margin:-5px;border-radius:50%;background:var(--rosto,none) center/38px no-repeat}.op.vendo span::after,.roda{content:"";width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite}
+.op.vendo span::after{position:absolute;inset:-4px;width:auto;height:auto;border:4px solid var(--c);border-right-color:#f28c1a;border-top-color:#f28c1a}.roda{display:inline-block;vertical-align:-3px;margin-right:10px}
 @keyframes gira{to{transform:rotate(360deg)}}
 .volta{margin-top:18px;border-top:1px solid var(--linha);padding-top:14px}
 .volta strong{font:700 26px var(--titulo)}
@@ -398,6 +398,7 @@ function pedir(acao, dados) {
 }
 function recado(txt, bom) { var r = $('#recado'); if (r) { r.className = 'recado ' + (bom ? 'bom' : 'ruim'); r.textContent = txt; r.hidden = !txt; r.scrollIntoView({block: 'nearest'}); } }
 // Desliga o botão enquanto espera, para um toque duplo não mandar duas vezes.
+(function () { var l = document.querySelector('link[rel=icon]'); if (l) { new Image().src = l.href; document.documentElement.style.setProperty('--rosto', 'url("' + l.href + '")'); } })(); // o rosto que aparece enquanto confere a resposta
 function comBotao(b, f, texto) {
   var t = b && b.innerHTML; if (b) { if (b.disabled) return; b.disabled = true; if (/b1|b2/.test(b.className)) b.innerHTML = '<i class="roda"></i>' + (texto || 'Um instante…'); }
   return Promise.resolve().then(f).catch(function (e) { recado(e.message); }).then(function (x) { if (b && b.isConnected) { b.disabled = false; b.innerHTML = t; } return x; });
@@ -564,7 +565,7 @@ function responder(op) {
   var q = aberta.t.perguntas[aberta.i], bs = tela.querySelectorAll('[data-op]:not(.b1)'), bd = $('[data-dica]');
   if (aberta.vendo) return; aberta.vendo = true; if (bd) bd.disabled = true;
   recado(''); bs.forEach(function (b) { b.disabled = true; if (Number(b.dataset.op) === op) b.classList.add('vendo'); });
-  $('#volta').innerHTML = '<div class="volta" role="status"><i class="roda"></i><span id="vendo">Conferindo a sua resposta…</span></div>'; $('#volta').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  $('#volta').innerHTML = '<div class="volta" role="status">' + (op < 0 ? '<i class="roda"></i>' : '') + '<span id="vendo">Conferindo a sua resposta…</span></div>'; $('#volta').scrollIntoView({block: 'nearest', behavior: 'smooth'});
   var demora = setTimeout(function () { if ($('#vendo')) $('#vendo').textContent = 'Ainda conferindo. Está demorando um pouco, mas a sua resposta foi enviada.'; }, 8000);
   var pronto = function () { clearTimeout(demora); aberta.vendo = false; bs.forEach(function (b) { b.classList.remove('vendo'); }); };
   return pedir(aberta.dia ? 'responderDia' : 'responder', {tentativa: aberta.t.tentativa, pergunta: q.id, opcao: op, vez: q.segunda ? 2 : 1}).then(function (r) {

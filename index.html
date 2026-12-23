@@ -88,6 +88,11 @@ button:disabled{opacity:.55;cursor:default}
 .op.certa{border-color:var(--certo);background:var(--certo2)}.op.certa span{background:var(--certo)}
 .op.errada{border-color:var(--erro);background:var(--erro2)}.op.errada span{background:var(--erro)}
 .op:disabled{opacity:1}.op.fora{opacity:.55}
+/* tocou e está esperando a planilha: a escolhida fica marcada, com a rodinha no lugar da letra */
+.op.vendo{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,#fff);box-shadow:0 0 0 2px var(--c)}
+.op.vendo span{color:transparent;position:relative}.op.vendo span::after,.roda{content:"";width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite}
+.op.vendo span::after{position:absolute;inset:0;margin:auto;color:#fff}.roda{display:inline-block;vertical-align:-3px;margin-right:10px}
+@keyframes gira{to{transform:rotate(360deg)}}
 .volta{margin-top:18px;border-top:1px solid var(--linha);padding-top:14px}
 .volta strong{font:700 26px var(--titulo)}
 .fonte{font-size:15px;color:var(--suave)}
@@ -101,7 +106,7 @@ button:disabled{opacity:.55;cursor:default}
 .carregando{text-align:center;padding:40px 0;color:var(--suave)}
 .carregando img{width:120px;animation:pulsa 1.2s ease-in-out infinite alternate}
 @keyframes pulsa{from{opacity:.35}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.roda,.op.vendo span::after{border-style:dotted;border-right-color:currentColor}}
 a.app{color:inherit;text-decoration:none;text-align:center}
 .lig{display:grid;place-items:center;text-decoration:none;font:600 17px var(--texto)}
 .arte{text-align:center;min-height:120px}.arte img{width:min(100%,300px);border-radius:14px;box-shadow:0 4px 16px rgba(42,23,20,.28)}
@@ -111,7 +116,7 @@ footer{text-align:center;font-size:14px;color:var(--suave);padding:0 0 30px}
 </head>
 <body>
 <header><div class="caixa"><div class="marca"><img id="logo" src="logo.png" alt="Logo do Padre do Quiz"><div><h1 id="nome">Quiz do Padre Rodrigo</h1></div></div><div class="faixa"><div><div class="dia"><i></i><span id="dia"></span></div><p id="frase"></p><time id="data"></time></div><div id="desenho"></div></div></div></header>
-<div class="caixa" id="avisoTeste" style="padding-top:14px" hidden><div class="recado bom" style="margin:0">Versão de teste. As perguntas da Noite de Natal já foram aprovadas pelo Padre Rodrigo. As outras ainda serão conferidas.</div></div>
+<div class="caixa" id="avisoTeste" style="padding-top:14px" hidden><div class="recado bom" style="margin:0">Versão de teste. Algumas perguntas ainda serão conferidas pelo Padre Rodrigo.</div></div>
 <main class="caixa" id="tela" aria-live="polite"></main>
 <footer class="caixa" id="pe"></footer>
 <div id="porcima"></div>
@@ -376,10 +381,14 @@ var guarda = { // o bilhete de entrada: fica no celular só se a pessoa marcar "
 var NIVEL = {facil: 'Fácil', medio: 'Médio', dificil: 'Difícil'};
 
 // ---------- conversa com o servidor ----------
+function comPrazo(url, o) { // desiste depois de 45 segundos, para a tela não ficar esperando para sempre
+  var c = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (c) c.abort(); }, 45000); if (c) o.signal = c.signal;
+  return fetch(url, o).then(function (r) { return r.json(); }).finally(function () { clearTimeout(t); });
+}
 function pedir(acao, dados) {
   var p = Object.assign({acao: acao}, dados || {});
   if (!('token' in p)) p.token = guarda.ler('quizToken');
-  var ida = window.QUIZ_PREVIA ? window.QUIZ_PREVIA(p) : fetch(QUIZ.servidor, {method: 'POST', body: JSON.stringify(p)}).then(function (r) { return r.json(); });
+  var ida = window.QUIZ_PREVIA ? window.QUIZ_PREVIA(p) : comPrazo(QUIZ.servidor, {method: 'POST', body: JSON.stringify(p)});
   return ida.catch(function () { throw new Error('Sem conexão com o Quiz. Confira a internet e tente de novo.'); }).then(function (r) {
     if (r.ok) return r;
     if (r.sair && eu) { eu = null; guarda.por('quizToken', ''); telaEntrada(r.erro); }
@@ -388,8 +397,8 @@ function pedir(acao, dados) {
 }
 function recado(txt, bom) { var r = $('#recado'); if (r) { r.className = 'recado ' + (bom ? 'bom' : 'ruim'); r.textContent = txt; r.hidden = !txt; r.scrollIntoView({block: 'nearest'}); } }
 // Desliga o botão enquanto espera, para um toque duplo não mandar duas vezes.
-function comBotao(b, f) {
-  var t = b && b.innerHTML; if (b) { if (b.disabled) return; b.disabled = true; if (/b1|b2/.test(b.className)) b.textContent = 'Um instante…'; }
+function comBotao(b, f, texto) {
+  var t = b && b.innerHTML; if (b) { if (b.disabled) return; b.disabled = true; if (/b1|b2/.test(b.className)) b.innerHTML = '<i class="roda"></i>' + (texto || 'Um instante…'); }
   return Promise.resolve().then(f).catch(function (e) { recado(e.message); }).then(function (x) { if (b && b.isConnected) { b.disabled = false; b.innerHTML = t; } return x; });
 }
 function mostrar(html) { tela.innerHTML = html; document.body.classList.toggle('jogando', !!$('.op')); window.scrollTo(0, 0); }
@@ -533,9 +542,14 @@ function telaPergunta() {
   $('#q').focus({preventScroll: true});
 }
 function responder(op) {
-  var q = aberta.t.perguntas[aberta.i], bs = tela.querySelectorAll('[data-op]');
-  bs.forEach(function (b) { b.disabled = true; });
+  var q = aberta.t.perguntas[aberta.i], bs = tela.querySelectorAll('[data-op]:not(.b1)');
+  if (aberta.vendo) return; aberta.vendo = true;
+  recado(''); bs.forEach(function (b) { b.disabled = true; if (Number(b.dataset.op) === op) b.classList.add('vendo'); });
+  $('#volta').innerHTML = '<div class="volta" role="status"><i class="roda"></i><span id="vendo">Conferindo a sua resposta…</span></div>'; $('#volta').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  var demora = setTimeout(function () { if ($('#vendo')) $('#vendo').textContent = 'Ainda conferindo. Está demorando um pouco, mas a sua resposta foi enviada.'; }, 8000);
+  var pronto = function () { clearTimeout(demora); aberta.vendo = false; bs.forEach(function (b) { b.classList.remove('vendo'); }); };
   return pedir(aberta.dia ? 'responderDia' : 'responder', {tentativa: aberta.t.tentativa, pergunta: q.id, opcao: op, vez: q.segunda ? 2 : 1}).then(function (r) {
+    pronto();
     if (r.segunda) { // errou a primeira: a página só fica sabendo que errou
       q.segunda = true;
       bs.forEach(function (b) { var i = Number(b.dataset.op); if (i < 0) { b.textContent = 'Deixar passar'; b.disabled = false; } else if (i === op) b.classList.add('errada'); else b.disabled = false; });
@@ -548,7 +562,10 @@ function responder(op) {
     $('#volta').innerHTML = '<div class="volta" role="status"><strong>' + (r.certa ? 'Certo!' : 'Não foi desta vez') + '</strong>' + (r.pontos ? ' <span class="selo">+' + pl(r.pontos, 'ponto', 'pontos') + '</span>' : '') + (r.aviso ? '<p class="leve">' + esc(r.aviso) + '</p>' : '') + extrasDia(r.bonusDia) +
       (r.certa ? '<p>' + esc(r.explicacao) + '</p><p class="fonte">Onde está: ' + esc(r.fonte) + '</p>' : '') + '<button class="b1" data-proxima>' + (aberta.dia ? 'Abrir o jogo' : r.resumo ? 'Ver o resultado' : 'Próxima pergunta') + '</button></div>';
     $('#volta .b1').focus({preventScroll: true}); $('#volta').scrollIntoView({block: 'nearest', behavior: 'smooth'});
-  }).catch(function (e) { bs.forEach(function (b) { b.disabled = b.classList.contains('errada'); }); recado(e.message); if (!$('#volta .elo')) $('#volta').innerHTML = VOLTAR; });
+  }).catch(function (e) { // só dá para repetir a mesma resposta: se ela já tiver chegado, o servidor devolve o que gravou e não conta de novo
+    pronto(); if (e.sair) return; recado(e.message);
+    $('#volta').innerHTML = '<button class="b1" data-op="' + op + '">Enviar de novo a mesma resposta</button>' + VOLTAR;
+  });
 }
 function proxima() {
   if (aberta.dia) return telaInicio();
@@ -840,7 +857,7 @@ document.addEventListener('submit', function (ev) {
     if (a === 'admSalvarPergunta') return pedir(a, {pergunta: Object.assign(lerPergunta(), {id: f.dataset.id, missao: f.dataset.m}, $('#diaMarcado') ? {dia: v('diaMarcado')} : {})}).then(function () { return pedir('admPerguntas').then(function (x) { adm = x; telaAdmMissao(f.dataset.m, 'Pergunta salva.'); }); });
     if (a === 'admImportar') return pedir(a, {texto: v('texto')}).then(function (r) { return pedir('admPerguntas').then(function (x) { adm = x; telaAdmMissao(r.missao, pl(r.quantas, 'pergunta entrou', 'perguntas entraram') + ' em revisão.'); }); });
     if (a === 'admConfig') { var o = {}; f.querySelectorAll('input,select').forEach(function (e) { o[e.id] = e.value; }); return pedir(a, {valores: o}).then(function () { return telaAjustes('Ajustes salvos.'); }); }
-  });
+  }, {entrar: 'Entrando…', cadastrar: 'Fazendo o seu cadastro…', novaSenha: 'Guardando a senha…', primeiroParoco: 'Criando o acesso…', trocarSenha: 'Trocando a senha…'}[a]);
 });
 
 // ---------- começo ----------

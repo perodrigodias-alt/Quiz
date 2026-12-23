@@ -88,7 +88,7 @@ button:disabled{opacity:.55;cursor:default}
 .op.certa{border-color:var(--certo);background:var(--certo2)}.op.certa span{background:var(--certo)}
 .op.errada{border-color:var(--erro);background:var(--erro2)}.op.errada span{background:var(--erro)}
 .pedirdica small{display:block;font-weight:400;margin-top:2px}.dica{margin-top:12px;padding:12px 14px;border-radius:14px;background:#fff6dc;border:1.5px solid #e0bf62}
-.op:disabled{opacity:1}.op.fora{opacity:.55}
+.pedirdica[data-nivel]:disabled{opacity:.5}.op:disabled{opacity:1}.op.fora{opacity:.55}
 /* tocou e está esperando a planilha: a letra da escolhida vira o rosto do Padre do Quiz, com o círculo girando em volta (pedido dele, 23/12/2026) */
 .op.vendo{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,#fff);box-shadow:0 0 0 2px var(--c)}
 .op.vendo span{color:transparent;position:relative;width:44px;height:44px;margin:-5px;border-radius:50%;background:var(--rosto,none) center/38px no-repeat}.op.vendo span::after,.roda{content:"";width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite}
@@ -530,7 +530,7 @@ function telaMissoes() {
 function jogar(id) {
   if (eu.dia) return telaDia();
   espera('Preparando a missão…');
-  return pedir('iniciar', {missao: id}).then(function (r) { aberta = {t: r, i: 0, seq: 0}; telaPergunta(); }).catch(function (e) { if (!e.sair) return telaInicio().then(function () { recado(e.message); }); });
+  return pedir('iniciar', {missao: id}).then(function (r) { aberta = {t: r, i: 0, seq: 0}; if (r.escolher) telaNivel(); else telaPergunta(); }).catch(function (e) { if (!e.sair) return telaInicio().then(function () { recado(e.message); }); });
 }
 // Pergunta do dia: usa a mesma tela da missão. Responder abre o jogo, certo ou errado.
 function telaDia() {
@@ -579,18 +579,30 @@ function responder(op) {
       return;
     }
     bs.forEach(function (b) { var i = Number(b.dataset.op); if (i < 0) b.remove(); else if (!b.classList.contains('errada')) b.classList.add(r.certa && i === r.posicaoCerta ? 'certa' : i === op ? 'errada' : 'fora'); });
-    aberta.r = r; if (bd) $('#dica').innerHTML = ''; $('#valendo').textContent = '';
+    aberta.r = r; if (r.escolher) aberta.t.escolher = r.escolher; if (bd) $('#dica').innerHTML = ''; $('#valendo').textContent = '';
     $('#volta').innerHTML = '<div class="volta" role="status"><strong>' + (r.certa ? 'Certo!' : 'Não foi desta vez') + '</strong>' + (r.pontos ? ' <span class="selo">+' + pl(r.pontos, 'ponto', 'pontos') + '</span>' : '') + (r.aviso ? '<p class="leve">' + esc(r.aviso) + '</p>' : '') + extrasDia(r.bonusDia) +
-      (r.certa ? '<p>' + esc(r.explicacao) + '</p><p class="fonte">Onde está: ' + esc(r.fonte) + '</p>' : '') + '<button class="b1" data-proxima>' + (aberta.dia ? 'Abrir o jogo' : r.resumo ? 'Ver o resultado' : 'Próxima pergunta') + '</button></div>';
+      (r.certa ? '<p>' + esc(r.explicacao) + '</p><p class="fonte">Onde está: ' + esc(r.fonte) + '</p>' : '') + '<button class="b1" data-proxima>' + (aberta.dia ? 'Abrir o jogo' : r.resumo ? 'Ver o resultado' : r.escolher && comPergunta(r.escolher).length > 1 ? 'Escolher a próxima' : 'Próxima pergunta') + '</button></div>';
     $('#volta .b1').focus({preventScroll: true}); $('#volta').scrollIntoView({block: 'nearest', behavior: 'smooth'});
   }).catch(function (e) { // só dá para repetir a mesma resposta: se ela já tiver chegado, o servidor devolve o que gravou e não conta de novo
     pronto(); if (e.sair) return; recado(e.message);
     $('#volta').innerHTML = '<button class="b1" data-op="' + op + '">Enviar de novo a mesma resposta</button>' + VOLTAR;
   });
 }
-function proxima() {
+// Jornadas: depois de cada pergunta, a pessoa escolhe o nível da próxima. O servidor sorteia.
+function comPergunta(l) { return l.filter(function (n) { return n.restam; }); }
+function telaNivel() {
+  var t = aberta.t;
+  mostrar('<section class="carta"><small class="leve">' + esc(t.titulo) + ' · ' + t.feitas + ' de ' + t.total + '</small><div class="barra"><i style="width:' + t.feitas / t.total * 100 + '%"></i></div><h2>Escolha o nível da próxima</h2>' +
+    t.escolher.map(function (n) { return '<button class="b2 pedirdica" data-nivel="' + n.nivel + '"' + (n.restam ? '' : ' disabled') + '>' + NIVEL[n.nivel] + '<small>' + (n.restam ? (n.vale ? 'Vale ' + pl(n.vale, 'ponto', 'pontos') : 'Só para treinar') + ' · ' + (n.restam === 1 ? 'resta 1' : 'restam ' + n.restam) : 'Você já respondeu todas') + '</small></button>'; }).join('') +
+    RECADO + '<button class="elo" data-v="inicio">Parar por agora</button></section>');
+}
+function sortear(nivel, b) {
+  return comBotao(b, function () { return pedir('proximaDaJornada', {tentativa: aberta.t.tentativa, nivel: nivel}).then(function (t) { aberta = {t: t, i: 0}; telaPergunta(); }); }, 'Sorteando…');
+}
+function proxima(b) {
   if (aberta.dia) return telaInicio();
-  var s = aberta.r.resumo;
+  var s = aberta.r.resumo, l = !s && aberta.r.escolher && comPergunta(aberta.r.escolher);
+  if (l) { if (l.length === 1) return sortear(l[0].nivel, b); aberta.t.feitas++; return telaNivel(); }
   if (!s && ++aberta.i < aberta.t.perguntas.length) return telaPergunta();
   aberta.fim = s || {acertos: 0, total: 0, pontos: 0};
   telaResultado();
@@ -848,7 +860,7 @@ var TELAS = {inicio: telaInicio, dia: telaDia, entrada: telaEntrada, cadastro: t
   admPerguntas: telaAdmPerguntas, admTrazer: telaTrazer, admPessoas: telaPessoas, admColocacao: function () { return telaAdmColocacao(); }, admAjustes: telaAjustes, admArtes: telaArtes};
 document.addEventListener('click', function (ev) {
   var b = ev.target.closest('button'); if (!b) return; var d = b.dataset;
-  if (d.v) TELAS[d.v](); else if (d.guia) guia(Number(d.guia)); else if (d.jogar) jogar(d.jogar); else if ('op' in d) responder(Number(d.op)); else if ('proxima' in d) proxima(); else if ('dica' in d) pedirDica(b); else if ('recomecar' in d) comBotao(b, function () { return pedir('recomecar').then(telaInicio); }, 'Recomeçando…');
+  if (d.v) TELAS[d.v](); else if (d.guia) guia(Number(d.guia)); else if (d.jogar) jogar(d.jogar); else if ('op' in d) responder(Number(d.op)); else if ('proxima' in d) proxima(b); else if (d.nivel) sortear(d.nivel, b); else if ('dica' in d) pedirDica(b); else if ('recomecar' in d) comBotao(b, function () { return pedir('recomecar').then(telaInicio); }, 'Recomeçando…');
   else if (d.aba) telaColocacao(d.aba, d.per, '', d.edicao); else if (d.amigo) acaoAmigo(b); else if ('guardei' in d) aoGuardar(); else if (d.sugestao) telaConferir(d.sugestao); else if (d.recusar) comBotao(b, function () { return pedir('admSugestao', {id: d.recusar, decisao: 'recusar', motivo: v('motivo')}).then(function () { return telaSugestoes('Sugestão recusada.'); }); }); else if (d.acol) telaAdmColocacao(d.acol); else if (d.missao) telaAdmMissao(d.missao); else if (d.editar) telaEditar(d.editar, d.m); else if (d.pessoa) acaoPessoa(b);
   else if (d.formato) { arte.formato = d.formato; refazerArte(); } else if ('compartilhar' in d) compartilhar(); else if (d.copiar) copiar(d.copiar); else if ('trocar' in d) arte.trocar(); else if ('voltararte' in d) arte.voltar(); else if (d.distintivo) arteDistintivo(d.distintivo);
   else if (d.arte) { if (d.arte === 'resultado') arteResultado(); else if (d.arte === 'desafio') arteDesafio(0); else if (d.arte === 'dias') arteDias(); else comBotao(b, function () { return fazerArteParoco(d.arte); }); }

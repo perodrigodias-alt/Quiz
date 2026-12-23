@@ -16,10 +16,22 @@ body[data-cor=roxo]{--c:#5b2a86;--c2:#7a3fae;--c3:#351650;--h1:#7a3fae;--h2:#5b2
 body[data-cor=rosa]{--c:#a8406a;--c2:#cf7499;--c3:#6f2442;--h1:#c4708f;--h2:#a8406a;--h3:#6f2442}
 body[data-cor=vermelho]{--c:#8e1b1f;--c2:#b3262b;--c3:#5e1114;--h1:#b3262b;--h2:#8e1b1f;--h3:#5e1114}
 body[data-cor=branco]{--c:#8a671a;--c2:#b98f2e;--c3:#5f460f;--h1:#fffdf6;--h2:#f7eed6;--h3:#ead7a8;--t:#3a2a10;--t2:#5d4a25}
+body[data-visual=natal]{--c:#1f3f7a;--c2:#34609f;--c3:#0f2148;--h1:#1d3568;--h2:#101f45;--h3:#070f26;--t:#fff8e8;--t2:#f0dfb4}
 *{box-sizing:border-box}
 body{margin:0;background:var(--papel);color:var(--tinta);font:17px/1.5 var(--texto);-webkit-text-size-adjust:100%}
 .caixa{max-width:560px;margin:0 auto;padding:0 18px}
 header{background:radial-gradient(120% 140% at 80% 0%,var(--h1) 0%,var(--h2) 45%,var(--h3) 100%);color:var(--t);border-bottom:4px solid var(--ouro);padding:18px 0 22px}
+/* Noite de Natal: a foto fica embaixo, o céu em cima, e os textos só sobre o céu. Durante as perguntas o alto encolhe. */
+body[data-visual=natal] header{position:relative;overflow:hidden;background:#070f26 url(natal.jpg) 50% 0/cover;padding-bottom:0}
+body[data-visual=natal] header::before,body[data-visual=natal] header::after{content:"";position:absolute;inset:0}
+body[data-visual=natal] header::before{background:url(natal.jpg) 50% 100%/min(560px,100%) auto no-repeat}
+body[data-visual=natal] header::after{background:linear-gradient(rgba(7,15,38,.34),rgba(7,15,38,.2) 45%,transparent 62%)}
+body[data-visual=natal] header .caixa{position:relative;z-index:1}
+body[data-visual=natal] .faixa{align-items:flex-start;min-height:268px}
+@media (min-width:480px){body[data-visual=natal] .faixa{min-height:310px}body[data-visual=natal] header::before{-webkit-mask:linear-gradient(90deg,transparent calc(50% - 280px),#000 calc(50% - 170px),#000 calc(50% + 170px),transparent calc(50% + 280px));mask:linear-gradient(90deg,transparent calc(50% - 280px),#000 calc(50% - 170px),#000 calc(50% + 170px),transparent calc(50% + 280px))}}
+body[data-visual=natal] #desenho{display:none}
+body[data-visual=natal] .faixa p,body[data-visual=natal] .faixa time,body[data-visual=natal] h1{text-shadow:0 1px 6px rgba(0,0,0,.7)}
+body[data-visual=natal].jogando header::before{display:none}body[data-visual=natal].jogando .faixa{min-height:48px}body[data-visual=natal].jogando .faixa p,body[data-visual=natal].jogando .faixa time{display:none}
 .marca{display:flex;align-items:center;gap:12px}
 .marca img{width:112px;height:66px;object-fit:contain;flex:none}
 .marca small{display:block;font:500 13px var(--texto);color:var(--t2)}
@@ -99,7 +111,7 @@ footer{text-align:center;font-size:14px;color:var(--suave);padding:0 0 30px}
 </head>
 <body>
 <header><div class="caixa"><div class="marca"><img id="logo" src="logo.png" alt="Logo do Padre do Quiz"><div><h1 id="nome">Quiz do Padre Rodrigo</h1></div></div><div class="faixa"><div><div class="dia"><i></i><span id="dia"></span></div><p id="frase"></p><time id="data"></time></div><div id="desenho"></div></div></div></header>
-<div class="caixa" id="avisoTeste" style="padding-top:14px" hidden><div class="recado bom" style="margin:0">Versão de teste. As perguntas ainda serão conferidas pelo Padre Rodrigo.</div></div>
+<div class="caixa" id="avisoTeste" style="padding-top:14px" hidden><div class="recado bom" style="margin:0">Versão de teste. As perguntas da Noite de Natal já foram aprovadas pelo Padre Rodrigo. As outras ainda serão conferidas.</div></div>
 <main class="caixa" id="tela" aria-live="polite"></main>
 <footer class="caixa" id="pe"></footer>
 <div id="porcima"></div>
@@ -214,6 +226,13 @@ function temaLiturgico(l, iso) {
   }
   return {simbolo: s, frase: s === 'lirio' && tem(/Transfiguração/) ? 'Escutar Jesus e segui-lo.' : FRASES_[s], velas: velas};
 }
+// Visual da Noite de Natal (pedido dele, 23/12/2026): céu estrelado e o Menino Jesus na manjedoura, de 23/12 até a véspera do Batismo do Senhor.
+// Vale por cima da cor do dia. Fora dessas datas, volta sozinha a cor litúrgica de sempre.
+function visualNatal(iso, cor) { // cor = a função corLiturgica
+  var md = iso.slice(5); if (md >= '12-23') return true; if (md > '01-13') return false;
+  for (var t = Date.parse(iso + 'T12:00:00Z') + 86400000, i = 0; i < 13; i++, t += 86400000) if (cor(new Date(t).toISOString().slice(0, 10)).nome === 'Batismo do Senhor') return true;
+  return false;
+}
 // Desenhos em linha, na cor do texto do cabeçalho.
 function desenhoLiturgico(s, velas) {
   var P = {
@@ -239,7 +258,7 @@ function desenhoLiturgico(s, velas) {
   }).join('') + '<path d="M22 97c6-3 9-3 14 1M44 102c6-4 10-4 15 0M68 102c5-4 10-4 15-1M88 97c4-3 7-4 11-3" opacity=".7"/>';
   return '<svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[s] + '</svg>';
 }
-if (typeof module !== 'undefined') module.exports = {temaLiturgico: temaLiturgico, desenhoLiturgico: desenhoLiturgico};
+if (typeof module !== 'undefined') module.exports = {visualNatal: visualNatal, temaLiturgico: temaLiturgico, desenhoLiturgico: desenhoLiturgico};
 </script>
 <script>// ARTES: desenha no próprio celular as imagens para compartilhar (Stories 1080x1920 e feed 1080x1350).
 // Nada é enviado a lugar nenhum: a imagem nasce aqui, e quem publica é a pessoa.
@@ -373,7 +392,7 @@ function comBotao(b, f) {
   var t = b && b.innerHTML; if (b) { if (b.disabled) return; b.disabled = true; if (/b1|b2/.test(b.className)) b.textContent = 'Um instante…'; }
   return Promise.resolve().then(f).catch(function (e) { recado(e.message); }).then(function (x) { if (b && b.isConnected) { b.disabled = false; b.innerHTML = t; } return x; });
 }
-function mostrar(html) { tela.innerHTML = html; window.scrollTo(0, 0); }
+function mostrar(html) { tela.innerHTML = html; document.body.classList.toggle('jogando', !!$('.op')); window.scrollTo(0, 0); }
 function espera(t) { mostrar('<div class="carregando">' + ($('#logo') ? '<img src="' + $('#logo').src + '" alt="">' : '') + '<p>' + (t || 'Abrindo…') + '</p></div>'); }
 var RECADO = '<div id="recado" class="recado" role="alert" hidden></div>', VOLTAR = '<button class="elo" data-v="inicio">Voltar</button>';
 function campo(id, nome, extra, valor) { return '<label for="' + id + '">' + nome + '</label><input id="' + id + '" value="' + esc(valor) + '" ' + (extra || '') + '>'; }
@@ -827,7 +846,8 @@ document.addEventListener('submit', function (ev) {
 // ---------- começo ----------
 function vestirDia(iso) { // cor, desenho e frase do dia
   var l = corLiturgica(iso), t = temaLiturgico(l, iso);
-  document.body.dataset.cor = l.cor; $('#dia').textContent = l.nome; $('#frase').textContent = t.frase; $('#desenho').innerHTML = desenhoLiturgico(t.simbolo, t.velas);
+  var natal = visualNatal(iso, corLiturgica); if (natal && iso.slice(5) < '12-25' && iso.slice(5) > '12-01') { l.nome = 'Noite de Natal'; t.frase = FRASES_.estrela; t.simbolo = 'estrela'; } // pedido dele: nada de Advento a partir de 23/12
+  document.body.dataset.cor = l.cor; document.body.dataset.visual = natal ? 'natal' : ''; $('#dia').textContent = l.nome; $('#frase').textContent = t.frase; $('#desenho').innerHTML = desenhoLiturgico(t.simbolo, t.velas);
   $('#data').textContent = new Intl.DateTimeFormat('pt-BR', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long'}).format(new Date(iso + 'T12:00:00Z'));
 }
 (function () {

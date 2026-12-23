@@ -341,7 +341,7 @@ var QUIZ = {
   servidor: 'https://script.google.com/macros/s/AKfycbyOXWkUaFyE4Uaju3mLezkbFPaX1DPvJ85Xd1JncVP-h4WrnkKcIi_tpeg9OoUuzU9WSA/exec',
   servosDe: 'Santuário de São Benedito', // só na competição dos servos. O Quiz é projeto pessoal do Padre Rodrigo: sem brasão nem nome da igreja
   teste: true,             // true = versão de teste do Natal: só o Quiz de Domingo, a pergunta do dia e a colocação aparecem
-  versaoGuia: '1'          // mude o número quando houver novidade: o guia volta a abrir uma vez para cada pessoa
+  versaoGuia: '2'          // mude o número quando houver novidade: o guia volta a abrir uma vez para cada pessoa
 };
 if (QUIZ.teste) document.getElementById('avisoTeste').hidden = false;
 // ------------------------------------
@@ -382,7 +382,7 @@ function caixa(id, txt, marcada) { return '<label class="marcar"><input type="ch
 function v(id) { var e = $('#' + id); return e ? e.type === 'checkbox' ? e.checked : e.value : undefined; }
 function icone(k) {
   var P = {
-    missoes: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M12 6.5v7M9.5 9h5"/>', rever: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+    missoes: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M12 6.5v7M9.5 9h5"/>',
     colocacao: '<path d="M9 21V9h6v12M9 13H3v8h18v-5h-6"/><path d="m12 2.6.8 1.7 1.8.2-1.3 1.3.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.3 1.8-.2z"/>', distintivos: '<circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21l5-2.5 5 2.5-1.5-7.5"/>',
     amigos: '<circle cx="8" cy="9" r="3.200"/><circle cx="16" cy="9" r="3.200"/><path d="M2.500 19c.5-3 2.500-4.500 5.500-4.500s5 1.500 5.500 4.500M13 15c.9-.4 1.900-.5 3-.5 3 0 5 1.500 5.500 4.500"/>', sugerir: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.6.500 1 1.200 1 2.100h5c0-.9.400-1.600 1-2.100A6 6 0 0 0 12 3z"/>',
     cadastro: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c.9-3.6 3.8-5.5 7.5-5.5s6.600 1.900 7.500 5.500"/>', guia: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.300c-.8.4-1.100.9-1.100 1.700M12 16.800v.1"/>',
@@ -455,9 +455,9 @@ function cartaoDomingo(l) {
   var ed = {}; l.forEach(function (m) { (ed[m.edicao] = ed[m.edicao] || []).push(m); });
   return Object.keys(ed).map(function (k) {
     var fim = ed[k].map(function (m) { return m.fim; }).filter(String).sort()[0], nat = /natal/i.test(k);
-    return '<section class="carta"><h2>' + esc(k) + '</h2><p class="leve">Cada conjunto abre no seu dia. Vale a primeira resposta' + (fim ? ', e dá para jogar até ' + br(fim).slice(0, 5) : '') + '.</p>' + ed[k].map(function (m) {
+    return '<section class="carta"><h2>' + esc(k) + '</h2><p class="leve">Cada conjunto abre no seu dia' + (fim ? ', e dá para jogar até ' + br(fim).slice(0, 5) : '') + '.</p>' + ed[k].map(function (m) {
       return !m.aberto ? '<div class="item"><span class="cresce"><b>' + esc(m.titulo) + '</b><small>' + pl(m.total, 'pergunta', 'perguntas') + '</small></span><span class="selo">Abre em ' + br(m.inicio).slice(0, 5) + '</span></div>' :
-        m.feito ? '<div class="item"><span class="cresce"><b>' + esc(m.titulo) + '</b><small>Você já jogou</small></span><span class="selo">' + m.acertos + ' de ' + m.total + '</span></div>' : '<button class="b1" data-jogar="' + esc(m.id) + '">' + (m.comecou ? 'Continuar: ' : 'Jogar: ') + esc(m.titulo) + '</button>';
+        m.feito ? '<div class="item"><span class="cresce"><b>' + esc(m.titulo) + '</b><small>Você já jogou</small></span><span class="selo">' + m.acertos + ' de ' + m.total + '</span></div>' : '<button class="b1" data-jogar="' + esc(m.id) + '">' + (m.comecou ? 'Continuar: ' : 'Quiz: ') + esc(m.titulo) + '</button>';
     }).join('') + '<button class="elo" data-aba="domingo" data-edicao="' + esc(k) + '">Ver a colocação</button></section>'; }).join('');
 }
 function telaInicio() {
@@ -467,18 +467,18 @@ function telaInicio() {
     var prox = r.missoes.filter(function (m) { return m.certas < m.total; })[0], equipe = r.perfil !== 'participante';
     if (r.dia && !equipe) return telaDia();
     if (QUIZ.teste) prox = null;
-    mostrar('<section class="carta"><h2>Olá, ' + esc(r.apelido) + '!</h2>' + (r.dia ? '<button class="b2" data-v="dia">Responder à pergunta do dia</button>' : '') +
+    mostrar('<section class="carta"><h2>Olá, ' + esc(r.apelido) + '!</h2>' + (r.dia ? '<button class="b2" data-v="dia">Responder à pergunta do dia</button>' : r.diaSegunda ? '<p class="leve">Você ainda tem uma chance na pergunta do dia.</p><button class="b2" data-v="dia">Tentar mais uma vez</button>' : '') +
       '<div class="numeros" style="margin-top:14px"><div><b>' + r.pontosMes + '</b><span>pontos no mês</span></div><div><b>' + r.dias + '</b><span>' + (r.dias === 1 ? 'dia seguido' : 'dias seguidos') + '</span></div><div><b>' + r.recorde + '</b><span>seu recorde</span></div></div>' + (r.dias >= 3 ? '<button class="elo" data-arte="dias">Compartilhar os meus ' + r.dias + ' dias seguidos</button>' : '') +
-      (prox ? '<button class="b1" data-jogar="' + esc(prox.id) + '">' + (prox.certas ? 'Continuar: ' : 'Começar: ') + esc(prox.titulo) + '</button>' : QUIZ.teste || (r.domingos.length && !r.missoes.length) ? '' : '<p class="leve" style="margin-top:16px">' + (r.missoes.length ? 'Você acertou tudo o que está aberto. Muito bem!' : 'Ainda não há missão aberta.') + '</p>') + '</section>' + cartaoDomingo(r.domingos) +
-      '<section class="carta"><div class="apps">' + (QUIZ.teste ? '' : app('missoes', 'Missões', 'missoes')) + app('rever', 'Rever o que errei', 'revisao', r.revisar) + app('colocacao', 'Colocação', 'colocacao') + (r.perfil === 'participante' && !QUIZ.teste ? app('amigos', 'Amigos de Quiz', 'amigos', r.pedidosAmizade) + app('sugerir', 'Sugerir pergunta', 'sugerir') : '') + app('distintivos', 'Distintivos', 'distintivos') + app('cadastro', 'Meu cadastro', 'meu') + app('guia', 'Como funciona', 'guia') + (contaIgreja() ? '<a class="app" href="' + esc(contaIgreja()) + '" target="_blank" rel="noopener"><i>' + icone('conta') + '</i>Nosso Instagram</a>' : '') + '</div></section>' +
+      (prox ? '<button class="b1" data-jogar="' + esc(prox.id) + '">' + (prox.certas ? 'Continuar: ' : 'Quiz: ') + esc(prox.titulo) + '</button>' : QUIZ.teste || (r.domingos.length && !r.missoes.length) ? '' : '<p class="leve" style="margin-top:16px">' + (r.missoes.length ? 'Você acertou tudo o que está aberto. Muito bem!' : 'Ainda não há missão aberta.') + '</p>') + '</section>' + cartaoDomingo(r.domingos) +
+      '<section class="carta"><div class="apps">' + (QUIZ.teste ? '' : app('missoes', 'Missões', 'missoes')) + app('colocacao', 'Colocação', 'colocacao') + (r.perfil === 'participante' && !QUIZ.teste ? app('amigos', 'Amigos de Quiz', 'amigos', r.pedidosAmizade) + app('sugerir', 'Sugerir pergunta', 'sugerir') : '') + app('distintivos', 'Distintivos', 'distintivos') + app('cadastro', 'Meu cadastro', 'meu') + app('guia', 'Como funciona', 'guia') + (contaIgreja() ? '<a class="app" href="' + esc(contaIgreja()) + '" target="_blank" rel="noopener"><i>' + icone('conta') + '</i>Nosso Instagram</a>' : '') + '</div></section>' +
       (equipe ? '<section class="carta"><h2>' + (r.perfil === 'paroco' ? 'Modo pároco' : 'Coordenação') + '</h2><div class="apps" style="margin-top:14px">' + app('perguntas', 'Missões e perguntas', 'admPerguntas', r.emRevisao) + app('trazer', 'Trazer perguntas', 'admTrazer') + (r.perfil === 'paroco' && !QUIZ.teste ? app('sugerir', 'Perguntas sugeridas', 'admSugestoes', r.sugestoes) : '') + app('pessoas', 'Pessoas', 'admPessoas', r.pendencias) + app('colocacao', 'Colocação completa', 'admColocacao') + (r.perfil === 'paroco' ? app('artes', 'Artes para postar', 'admArtes') + app('ajustes', 'Ajustes', 'admAjustes') : '') + '</div></section>' : '') + RECADO);
     if (guarda.ler('quizGuia') !== QUIZ.versaoGuia) guia(0);
   }).catch(function (e) { if (!e.sair) { mostrar('<div class="carta">' + RECADO + '<button class="b1" data-v="inicio">Tentar de novo</button></div>'); recado(e.message); } else telaEntrada(); });
 }
 function guia(i) {
-  var V = Object.assign({sugestao: eu.bonusSugestao}, eu.valores), P = [['Bem-vindo!', 'Cada missão traz perguntas para conhecer melhor a fé. Depois de responder, você vê a explicação e onde está a resposta.'],
+  var V = Object.assign({sugestao: eu.bonusSugestao}, eu.valores), P = [['Bem-vindo!', 'Cada missão traz perguntas para conhecer melhor a fé. Quem acerta vê a explicação e onde está a resposta.'],
     ['Pergunta do dia', 'A primeira coisa de cada dia é uma pergunta. Responda, certo ou errado, e o jogo se abre.'],
-    ['Pontos', 'Pergunta fácil vale ' + V.facil + ', média ' + V.medio + ' e difícil ' + V.dificil + '. Quem erra pode rever e ainda ganhar uma parte.'],
+    ['Pontos', 'Pergunta fácil vale ' + V.facil + ', média ' + V.medio + ' e difícil ' + V.dificil + '. Quem erra pode tentar mais uma vez: acertando, ganha ' + V.segunda + '.'],
     ['Dias seguidos', 'A cada 3 dias seguidos, mais ' + V.tres + ' pontos. Semana completa, de domingo a sábado, mais ' + V.semana + '. Se faltar um dia, a conta recomeça, mas o recorde fica.']];
   if (eu.perfil === 'participante' && eu.bonusSugestao && !QUIZ.teste) P.push(['Sugira perguntas', 'Se o pároco aprovar a sua pergunta, ela entra no Quiz e você ganha ' + V.sugestao + ' pontos.']);
   if (eu.perfil === 'paroco') P.push(['Modo pároco', 'Em Trazer perguntas, o senhor cola o que preparou com o Claude. Nada aparece para as pessoas antes de o senhor aprovar. Em Artes para postar, saem as imagens prontas para o Instagram.']);
@@ -501,11 +501,11 @@ function jogar(id) {
 }
 // Pergunta do dia: usa a mesma tela da missão. Responder abre o jogo, certo ou errado.
 function telaDia() {
-  aberta = {dia: true, t: {titulo: 'Pergunta do dia', perguntas: [eu.dia], feitas: 0, total: 1}, i: 0};
-  var q = eu.dia;
-  mostrar('<section class="carta"><h2>Pergunta do dia</h2><p class="leve">Responda para abrir o jogo. Vale mesmo se errar. · ' + NIVEL[q.nivel] + '</p><p class="pergunta" id="q" tabindex="-1" style="margin-top:14px">' + esc(q.enunciado) + '</p>' + opcoesTela(q) + RECADO + '<div id="volta"></div></section>');
+  var q = eu.dia || eu.diaSegunda; if (!q) return telaInicio();
+  aberta = {dia: true, t: {titulo: 'Pergunta do dia', perguntas: [q], feitas: 0, total: 1}, i: 0};
+  mostrar('<section class="carta"><h2>Pergunta do dia</h2><p class="leve">' + (eu.dia ? 'Responda para abrir o jogo. Vale mesmo se errar. · ' : '') + NIVEL[q.nivel] + '</p><p class="pergunta" id="q" tabindex="-1" style="margin-top:14px">' + esc(q.enunciado) + '</p>' + opcoesTela(q) + RECADO + '<div id="volta"></div></section>');
 }
-function opcoesTela(q) { return q.opcoes.map(function (o, i) { return '<button class="op" data-op="' + i + '"><span>' + 'ABCD'.charAt(i) + '</span>' + esc(o) + '</button>'; }).join('') + '<button class="elo" data-op="-1">Não sei</button>'; }
+function opcoesTela(q) { return (q.segunda ? '<p class="leve">Segunda chance: acertando agora, vale ' + pl(eu.valores.segunda, 'ponto', 'pontos') + '.</p>' : '') + q.opcoes.map(function (o, i) { return '<button class="op" data-op="' + i + '"><span>' + 'ABCD'.charAt(i) + '</span>' + esc(o) + '</button>'; }).join('') + '<button class="elo" data-op="-1">' + (q.segunda ? 'Deixar passar' : 'Não sei') + '</button>'; }
 function extrasDia(b) { return b ? '<p class="leve">' + ['+' + b.pontos + ' por responder hoje'].concat(b.tres ? '+' + b.tres + ' pelos ' + b.dias + ' dias seguidos' : [], b.semana ? '+' + b.semana + ' pela semana completa' : []).join('<br>') + '</p>' : ''; }
 function telaPergunta() {
   var t = aberta.t, q = t.perguntas[aberta.i], n = t.feitas + aberta.i + 1;
@@ -516,13 +516,20 @@ function telaPergunta() {
 function responder(op) {
   var q = aberta.t.perguntas[aberta.i], bs = tela.querySelectorAll('[data-op]');
   bs.forEach(function (b) { b.disabled = true; });
-  return pedir(aberta.dia ? 'responderDia' : 'responder', {tentativa: aberta.t.tentativa, pergunta: q.id, opcao: op}).then(function (r) {
-    bs.forEach(function (b) { var i = Number(b.dataset.op); if (i < 0) b.remove(); else b.classList.add(i === r.posicaoCerta ? 'certa' : i === op ? 'errada' : 'fora'); });
+  return pedir(aberta.dia ? 'responderDia' : 'responder', {tentativa: aberta.t.tentativa, pergunta: q.id, opcao: op, vez: q.segunda ? 2 : 1}).then(function (r) {
+    if (r.segunda) { // errou a primeira: a página só fica sabendo que errou
+      q.segunda = true;
+      bs.forEach(function (b) { var i = Number(b.dataset.op); if (i < 0) { b.textContent = 'Deixar passar'; b.disabled = false; } else if (i === op) b.classList.add('errada'); else b.disabled = false; });
+      $('#volta').innerHTML = '<div class="volta" role="status" tabindex="-1"><strong>' + (op < 0 ? 'Quer arriscar?' : 'Não foi essa') + '</strong><p>' + (op < 0 ? 'Escolha uma resposta' : 'Tente mais uma vez') + '. Acertando agora, vale ' + pl(eu.valores.segunda, 'ponto', 'pontos') + '.</p>' + extrasDia(r.bonusDia) + '</div>';
+      $('#volta .volta').focus({preventScroll: true}); $('#volta').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+      return;
+    }
+    bs.forEach(function (b) { var i = Number(b.dataset.op); if (i < 0) b.remove(); else if (!b.classList.contains('errada')) b.classList.add(r.certa && i === r.posicaoCerta ? 'certa' : i === op ? 'errada' : 'fora'); });
     aberta.r = r;
-    $('#volta').innerHTML = '<div class="volta" role="status"><strong>' + (r.certa ? 'Certo!' : op < 0 ? 'Agora você vai saber' : 'Não foi desta vez') + '</strong>' + (r.pontos ? ' <span class="selo">+' + pl(r.pontos, 'ponto', 'pontos') + '</span>' : '') + (r.aviso ? '<p class="leve">' + esc(r.aviso) + '</p>' : '') + extrasDia(r.bonusDia) +
-      '<p>' + esc(r.explicacao) + '</p><p class="fonte">Onde está: ' + esc(r.fonte) + '</p><button class="b1" data-proxima>' + (aberta.dia ? 'Abrir o jogo' : r.resumo ? 'Ver o resultado' : 'Próxima pergunta') + '</button></div>';
+    $('#volta').innerHTML = '<div class="volta" role="status"><strong>' + (r.certa ? 'Certo!' : 'Não foi desta vez') + '</strong>' + (r.pontos ? ' <span class="selo">+' + pl(r.pontos, 'ponto', 'pontos') + '</span>' : '') + (r.aviso ? '<p class="leve">' + esc(r.aviso) + '</p>' : '') + extrasDia(r.bonusDia) +
+      (r.certa ? '<p>' + esc(r.explicacao) + '</p><p class="fonte">Onde está: ' + esc(r.fonte) + '</p>' : '') + '<button class="b1" data-proxima>' + (aberta.dia ? 'Abrir o jogo' : r.resumo ? 'Ver o resultado' : 'Próxima pergunta') + '</button></div>';
     $('#volta .b1').focus({preventScroll: true}); $('#volta').scrollIntoView({block: 'nearest', behavior: 'smooth'});
-  }).catch(function (e) { bs.forEach(function (b) { b.disabled = false; }); recado(e.message); if (!$('#volta .elo')) $('#volta').innerHTML = VOLTAR; });
+  }).catch(function (e) { bs.forEach(function (b) { b.disabled = b.classList.contains('errada'); }); recado(e.message); if (!$('#volta .elo')) $('#volta').innerHTML = VOLTAR; });
 }
 function proxima() {
   if (aberta.dia) return telaInicio();
@@ -533,7 +540,7 @@ function proxima() {
 }
 function telaResultado() {
   var s = aberta.fim;
-  mostrar('<section class="carta" style="text-align:center"><h2>' + (s.acertos === s.total ? 'Missão perfeita!' : 'Missão terminada') + '</h2><div class="numeros" style="grid-template-columns:1fr 1fr;margin:18px 0"><div><b>' + s.acertos + ' de ' + s.total + '</b><span>certas</span></div><div><b>' + s.pontos + '</b><span>pontos ganhos</span></div></div>' + (s.acertos < s.total ? '<p>As que você errou ficam guardadas em Rever o que errei.</p>' : '') + '<button class="b1" data-v="inicio">Continuar</button>' + (s.total ? '<button class="b2" data-arte="resultado">Compartilhar</button><button class="b2" data-arte="desafio">Desafiar um amigo</button>' : '') + '</section>');
+  mostrar('<section class="carta" style="text-align:center"><h2>' + (s.acertos === s.total ? 'Missão perfeita!' : 'Missão terminada') + '</h2><div class="numeros" style="grid-template-columns:1fr 1fr;margin:18px 0"><div><b>' + s.acertos + ' de ' + s.total + '</b><span>certas</span></div><div><b>' + s.pontos + '</b><span>pontos ganhos</span></div></div>' + '<button class="b1" data-v="inicio">Continuar</button>' + (s.total ? '<button class="b2" data-arte="resultado">Compartilhar</button><button class="b2" data-arte="desafio">Desafiar um amigo</button>' : '') + '</section>');
 }
 
 // ---------- compartilhar ----------
@@ -771,7 +778,7 @@ function telaAjustes(aviso) {
   espera();
   return pedir('admConfig').then(function (r) {
     var x = r.valores, n = function (k, t) { return campo(k, t, 'type="number" min="0" inputmode="numeric"', x[k]); }, s = function (k, t, o) { return '<label for="' + k + '">' + t + '</label><select id="' + k + '">' + Object.keys(o).map(function (i) { return '<option value="' + i + '"' + (x[k] === i ? ' selected' : '') + '>' + o[i] + '</option>'; }).join('') + '</select>'; };
-    mostrar('<form class="carta" data-f="admConfig"><h2>Ajustes</h2>' + campo('nomeQuiz', 'Nome do Quiz', 'required', x.nomeQuiz) + campo('instagram', 'Conta do Quiz no Instagram, só o que vem depois do @ (pode deixar vazio)', 'autocapitalize="none" autocomplete="off"', x.instagram) + campo('direct', 'Conta do Padre do Quiz, que recebe os pedidos de senha no direct (vazio = a mesma de cima)', 'autocapitalize="none" autocomplete="off"', x.direct) + '<h3>Pontos</h3>' + n('pontosFacil', 'Pergunta fácil') + n('pontosMedio', 'Pergunta média') + n('pontosDificil', 'Pergunta difícil') + n('revisao', 'Ao acertar depois de ter errado (em %)') + n('limiteDia', 'Perguntas que valem pontos por dia (0 = sem limite)') + n('bonusSugestao', 'Pergunta sugerida e aprovada') + n('sugestoesMes', 'Sugestões que valem pontos por mês, para cada pessoa (0 = sem limite)') +
+    mostrar('<form class="carta" data-f="admConfig"><h2>Ajustes</h2>' + campo('nomeQuiz', 'Nome do Quiz', 'required', x.nomeQuiz) + campo('instagram', 'Conta do Quiz no Instagram, só o que vem depois do @ (pode deixar vazio)', 'autocapitalize="none" autocomplete="off"', x.instagram) + campo('direct', 'Conta do Padre do Quiz, que recebe os pedidos de senha no direct (vazio = a mesma de cima)', 'autocapitalize="none" autocomplete="off"', x.direct) + '<h3>Pontos</h3>' + n('pontosFacil', 'Pergunta fácil') + n('pontosMedio', 'Pergunta média') + n('pontosDificil', 'Pergunta difícil') + n('pontosSegunda', 'Ao acertar na segunda chance') + n('limiteDia', 'Perguntas que valem pontos por dia (0 = sem limite)') + n('bonusSugestao', 'Pergunta sugerida e aprovada') + n('sugestoesMes', 'Sugestões que valem pontos por mês, para cada pessoa (0 = sem limite)') +
       '<h3>Pergunta do dia e dias seguidos</h3>' + s('perguntaDia', 'Pergunta do dia abre o jogo', {sim: 'Sim', nao: 'Não. O dia conta ao responder qualquer pergunta'}) + n('pontosDia', 'Por fazer a pergunta do dia, mesmo errando') + n('bonusTres', 'A cada 3 dias seguidos') + n('bonusSemana', 'Semana completa, de domingo a sábado') +
       '<h3>Competição dos servos</h3>' + campo('servosInicio', 'Começa em (vazio = vale o mês)', 'type="date"', x.servosInicio) + campo('servosFim', 'Termina em', 'type="date"', x.servosFim) + '<h3>Pessoas</h3>' + s('ranking', 'Colocação', {proprio: 'Cada um vê só a sua', podio: 'Todos veem os três primeiros', aberto: 'Todos veem a lista inteira'}) + s('aprovacao', 'Quem espera aprovação para entrar', {menores: 'Menores de 18 anos', todos: 'Todos', ninguem: 'Ninguém'}) + campo('grupos', 'Grupos, separados por vírgula (pode deixar vazio)', '', x.grupos) + RECADO + '<button class="b1">Salvar</button>' + VOLTAR + '</form>');
     if (aviso) recado(aviso, true);
@@ -779,7 +786,7 @@ function telaAjustes(aviso) {
 }
 
 // ---------- toques e formulários ----------
-var TELAS = {inicio: telaInicio, dia: telaDia, entrada: telaEntrada, cadastro: telaCadastro, esqueci: telaEsqueci, pedirdirect: telaDirect, amigos: function () { return telaAmigos(); }, sugerir: function () { return telaSugerir(); }, admSugestoes: function () { return telaSugestoes(); }, comcodigo: telaCodigo, primeiro: telaPrimeiro, missoes: telaMissoes, revisao: function () { return jogar('revisao'); }, colocacao: function () { return telaColocacao(); }, distintivos: telaDistintivos, meu: function () { return telaMeu(); }, guia: function () { guia(0); },
+var TELAS = {inicio: telaInicio, dia: telaDia, entrada: telaEntrada, cadastro: telaCadastro, esqueci: telaEsqueci, pedirdirect: telaDirect, amigos: function () { return telaAmigos(); }, sugerir: function () { return telaSugerir(); }, admSugestoes: function () { return telaSugestoes(); }, comcodigo: telaCodigo, primeiro: telaPrimeiro, missoes: telaMissoes, colocacao: function () { return telaColocacao(); }, distintivos: telaDistintivos, meu: function () { return telaMeu(); }, guia: function () { guia(0); },
   admPerguntas: telaAdmPerguntas, admTrazer: telaTrazer, admPessoas: telaPessoas, admColocacao: function () { return telaAdmColocacao(); }, admAjustes: telaAjustes, admArtes: telaArtes};
 document.addEventListener('click', function (ev) {
   var b = ev.target.closest('button'); if (!b) return; var d = b.dataset;

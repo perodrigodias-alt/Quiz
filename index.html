@@ -351,8 +351,9 @@ function fazerArte(o) {
     g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = arteCor_('--t'); g.font = '700 ' + tam + 'px ' + T; g.fillText(o.nome, x, y + 75);
     // embaixo: o tempo litúrgico
     g.font = '500 34px ' + S; g.textAlign = 'center'; g.fillStyle = arteCor_('--t2'); g.fillText(o.dia, W / 2, H - D[3] - 20);
+    if (o.conta) { g.font = '600 38px ' + S; g.fillStyle = arteCor_('--t'); g.fillText(o.conta, W / 2, H - D[3] - 70); }
     // meio: diminui até caber
-    var topo = y + bh + 40, base = H - D[3] - 70, e = 1.12, alt;
+    var topo = y + bh + 40, base = H - D[3] - (o.conta ? 120 : 70), e = 1.12, alt;
     do { e -= .04; alt = arteBlocos_(g, bs, 0, e, W, false); } while (alt > base - topo && e > .4);
     arteBlocos_(g, bs, topo + Math.max(0, (base - topo - alt) / 2), e, W, true);
     return new Promise(function (ok, erro) { c.toBlob(function (bl) { bl ? ok({blob: bl, url: URL.createObjectURL(bl), escala: e, coube: alt <= base - topo}) : erro(new Error('Não consegui fazer a imagem neste celular.')); }, 'image/png'); });
@@ -490,6 +491,12 @@ function cartaoDomingo(l) {
         m.feito ? '<div class="item"><span class="cresce"><b>' + esc(m.titulo) + '</b><small>Você já jogou</small></span><span class="selo">' + m.acertos + ' de ' + m.total + '</span></div>' : '<button class="b1" data-jogar="' + esc(m.id) + '">' + (m.comecou ? 'Continuar: ' : 'Quiz: ') + esc(m.titulo) + '</button>';
     }).join('') + '<button class="elo" data-aba="domingo" data-edicao="' + esc(k) + '">Ver a colocação</button></section>'; }).join('');
 }
+// Convite para seguir o Padre Rodrigo (pedido dele, 23/12/2026). Seguir não dá pontos. Sem os logotipos das redes, que têm regras próprias.
+var SIGA = 'padrerodrigodias';
+function convite() {
+  var l = function (u, n) { return '<a class="b2 peq lig" href="' + u + '" target="_blank" rel="noopener">' + n + '</a>'; };
+  return '<section class="carta" style="text-align:center"><p><b>Siga o Padre Rodrigo</b><br><span class="leve">@' + SIGA + '</span></p><div class="fila" style="justify-content:center">' + l('https://www.instagram.com/' + SIGA + '/', 'Instagram') + l('https://www.tiktok.com/@' + SIGA, 'TikTok') + '</div></section>';
+}
 function telaInicio() {
   espera();
   return pedir('inicio').then(function (r) {
@@ -502,7 +509,7 @@ function telaInicio() {
       '<div class="numeros" style="margin-top:14px"><div><b>' + r.pontosMes + '</b><span>pontos no mês</span></div><div><b>' + r.dias + '</b><span>' + (r.dias === 1 ? 'dia seguido' : 'dias seguidos') + '</span></div><div><b>' + r.recorde + '</b><span>seu recorde</span></div></div>' + (r.dias >= 3 ? '<button class="elo" data-arte="dias">Compartilhar os meus ' + r.dias + ' dias seguidos</button>' : '') +
       (prox ? '<button class="b1" data-jogar="' + esc(prox.id) + '">' + (prox.certas ? 'Continuar: ' : 'Quiz: ') + esc(prox.titulo) + '</button>' : QUIZ.teste || (r.domingos.length && !r.missoes.length) ? '' : '<p class="leve" style="margin-top:16px">' + (r.missoes.length ? (r.missoes.every(function (m) { return m.certas === m.total; }) ? 'Você acertou tudo o que está aberto. Muito bem!' : 'Você já jogou tudo o que está aberto. Dá para treinar em Missões.') : 'Ainda não há missão aberta.') + '</p>') + '</section>' + cartaoDomingo(r.domingos) + cartaoJornadas(r.missoes) + recomeco +
       '<section class="carta"><div class="apps">' + (QUIZ.teste && !r.missoes.some(function (m) { return m.trilha !== 'Jornadas'; }) ? '' : app('missoes', 'Missões', 'missoes')) + app('colocacao', 'Colocação', 'colocacao') + (r.perfil === 'participante' && !QUIZ.teste ? app('amigos', 'Amigos de Quiz', 'amigos', r.pedidosAmizade) + app('sugerir', 'Sugerir pergunta', 'sugerir') : '') + app('distintivos', 'Distintivos', 'distintivos') + app('cadastro', 'Meu cadastro', 'meu') + app('guia', 'Como funciona', 'guia') + (contaIgreja() ? '<a class="app" href="' + esc(contaIgreja()) + '" target="_blank" rel="noopener"><i>' + icone('conta') + '</i>Nosso Instagram</a>' : '') + '</div></section>' +
-      (equipe ? '<section class="carta"><h2>' + (r.perfil === 'paroco' ? 'Modo pároco' : 'Coordenação') + '</h2><div class="apps" style="margin-top:14px">' + app('perguntas', 'Missões e perguntas', 'admPerguntas', r.emRevisao) + app('trazer', 'Trazer perguntas', 'admTrazer') + (r.perfil === 'paroco' && !QUIZ.teste ? app('sugerir', 'Perguntas sugeridas', 'admSugestoes', r.sugestoes) : '') + app('pessoas', 'Pessoas', 'admPessoas', r.pendencias) + app('colocacao', 'Colocação completa', 'admColocacao') + (r.perfil === 'paroco' ? app('artes', 'Artes para postar', 'admArtes') + app('ajustes', 'Ajustes', 'admAjustes') : '') + '</div></section>' : '') + RECADO);
+      (equipe ? '<section class="carta"><h2>' + (r.perfil === 'paroco' ? 'Modo pároco' : 'Coordenação') + '</h2><div class="apps" style="margin-top:14px">' + app('perguntas', 'Missões e perguntas', 'admPerguntas', r.emRevisao) + app('trazer', 'Trazer perguntas', 'admTrazer') + (r.perfil === 'paroco' && !QUIZ.teste ? app('sugerir', 'Perguntas sugeridas', 'admSugestoes', r.sugestoes) : '') + app('pessoas', 'Pessoas', 'admPessoas', r.pendencias) + app('colocacao', 'Colocação completa', 'admColocacao') + (r.perfil === 'paroco' ? app('artes', 'Artes para postar', 'admArtes') + app('ajustes', 'Ajustes', 'admAjustes') : '') + '</div></section>' : '') + convite() + RECADO);
     if (guarda.ler('quizGuia') !== QUIZ.versaoGuia) guia(0);
   }).catch(function (e) { if (!e.sair) { mostrar('<div class="carta">' + RECADO + '<button class="b1" data-v="inicio">Tentar de novo</button></div>'); recado(e.message); } else telaEntrada(); });
 }
@@ -609,7 +616,7 @@ function proxima(b) {
 }
 function telaResultado() {
   var s = aberta.fim;
-  mostrar('<section class="carta" style="text-align:center"><h2>' + (s.acertos === s.total ? 'Missão perfeita!' : 'Missão terminada') + '</h2><div class="numeros" style="grid-template-columns:1fr 1fr;margin:18px 0"><div><b>' + s.acertos + ' de ' + s.total + '</b><span>certas</span></div><div><b>' + s.pontos + '</b><span>pontos ganhos</span></div></div>' + '<button class="b1" data-v="inicio">Continuar</button>' + (s.total ? '<button class="b2" data-arte="resultado">Compartilhar</button><button class="b2" data-arte="desafio">Desafiar um amigo</button>' : '') + '</section>');
+  mostrar('<section class="carta" style="text-align:center"><h2>' + (s.acertos === s.total ? 'Missão perfeita!' : 'Missão terminada') + '</h2><div class="numeros" style="grid-template-columns:1fr 1fr;margin:18px 0"><div><b>' + s.acertos + ' de ' + s.total + '</b><span>certas</span></div><div><b>' + s.pontos + '</b><span>pontos ganhos</span></div></div>' + '<button class="b1" data-v="inicio">Continuar</button>' + (s.total ? '<button class="b2" data-arte="resultado">Compartilhar</button><button class="b2" data-arte="desafio">Desafiar um amigo</button>' : '') + '</section>' + convite());
 }
 
 // ---------- compartilhar ----------
@@ -629,7 +636,7 @@ function telaArte(a) { // a = {blocos: function (apelido) -> blocos, voltar, leg
 function refazerArte() {
   var a = arte, vez = ++vezArte; $('#acoes').innerHTML = ''; $('#arte').style.opacity = .35;
   tela.querySelectorAll('[data-formato]').forEach(function (b) { b.disabled = b.dataset.formato === a.formato; });
-  return fazerArte({formato: a.formato, nome: eu.nomeQuiz, dia: $('#dia').textContent, logo: $('#logo'), blocos: a.blocos(a.pessoal && a.comApelido ? eu.apelido : '')}).then(function (r) {
+  return fazerArte({formato: a.formato, nome: eu.nomeQuiz, conta: '@' + SIGA, dia: $('#dia').textContent, logo: $('#logo'), blocos: a.blocos(a.pessoal && a.comApelido ? eu.apelido : '')}).then(function (r) {
     if (vez !== vezArte || !$('#arte')) return URL.revokeObjectURL(r.url); // a pessoa já saiu ou pediu outra
     if (a.url) URL.revokeObjectURL(a.url);
     a.url = r.url; a.arquivo = new File([r.blob], 'quiz-' + a.formato + '.png', {type: 'image/png'});
@@ -649,7 +656,7 @@ function copiar(oque) {
 }
 function arteResultado() {
   var s = aberta.fim, m = aberta.t;
-  return telaArte({pessoal: true, voltar: telaResultado, blocos: function (ap) { return [{t: 'selo', x: m.trilha ? 'Missão ' + m.trilha : 'Revisão'}, {t: 'titulo', x: s.acertos === s.total ? 'Missão perfeita!' : 'Missão terminada!'}, {t: 'numero', x: s.acertos + ' de ' + s.total}, {t: 'texto', x: (ap ? ap + ', em ' : '') + m.titulo}, {t: 'convite', x: 'E você, quantas acerta?'}]; }});
+  return telaArte({pessoal: true, voltar: telaResultado, blocos: function (ap) { return [{t: 'selo', x: m.trilha ? (m.trilha === 'Jornadas' ? 'Jornadas' : 'Missão ' + m.trilha) : 'Revisão'}, {t: 'titulo', x: s.acertos === s.total ? 'Missão perfeita!' : 'Missão terminada!'}, {t: 'numero', x: s.acertos + ' de ' + s.total}, {t: 'texto', x: (ap ? ap + (/^Jornada/.test(m.titulo) ? ', na ' : ', em ') : '') + m.titulo}, {t: 'convite', x: 'E você, quantas acerta?'}]; }});
 }
 function arteDesafio(i) { // pergunta que a pessoa já respondeu, sem dizer a certa
   var l = aberta.t.perguntas, q = l[i % l.length];

@@ -473,7 +473,7 @@ function telaCodigo() {
   mostrar('<form class="carta" data-f="novaSenha"><h2>Criar a senha nova</h2>' + campoU('apelido', 'Seu nome de usuário') + campo('codigo', 'Código', 'autocapitalize="characters" autocomplete="off" required') + campo('senha', 'Senha nova', 'type="password" autocomplete="new-password" required') + campo('senha2', 'Repita a senha nova', 'type="password" autocomplete="new-password" required') + RECADO + '<button class="b1">Salvar e entrar</button><button type="button" class="elo" data-v="esqueci">Voltar</button></form>');
 }
 function telaPrimeiro() {
-  mostrar('<form class="carta" data-f="primeiroParoco"><h2>Senha do Modo pároco</h2><p class="leve">O código aparece no registro do Apps Script, ao executar a função instalar ou, para refazer a senha, codigoDoParoco.</p>' + campo('codigo', 'Código', 'autocomplete="off" required') + campo('nome', 'Nome', 'required') + campoU('apelido', 'Nome de usuário para entrar') + campo('senha', 'Crie a sua senha, com 8 letras ou números ou mais', 'type="password" autocomplete="new-password" required') + campo('senha2', 'Repita a senha', 'type="password" autocomplete="new-password" required') + RECADO + '<button class="b1">Entrar no Modo pároco</button><button type="button" class="elo" data-v="entrada">Voltar</button></form>');
+  mostrar('<form class="carta" data-f="primeiroParoco"><h2>Senha do Modo pároco</h2><p class="leve">O código chega no seu e-mail. Vale 24 horas, uma vez só.</p>' + campo('codigo', 'Código', 'autocomplete="off" required') + campo('nome', 'Nome', 'required') + campoU('apelido', 'Nome de usuário para entrar') + campo('senha', 'Crie a sua senha, com 8 letras ou números ou mais', 'type="password" autocomplete="new-password" required') + campo('senha2', 'Repita a senha', 'type="password" autocomplete="new-password" required') + RECADO + '<button class="b1">Entrar no Modo pároco</button><button type="button" class="elo" data-v="entrada">Voltar</button></form>');
 }
 // Selo deste aparelho: se alguém errar a sua senha de propósito em outro lugar, daqui você continua entrando.
 function selos() { try { return JSON.parse(localStorage.getItem('quizSelos') || '[]'); } catch (e) { return []; } }
@@ -910,7 +910,7 @@ function vestirDia(iso) { // cor, desenho e frase do dia
 }
 (function () {
   vestirDia(window.QUIZ_DIA || new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Sao_Paulo'}).format(new Date())); rodape(); espera();
-  pedir('config').then(function (r) { publico = r; rodape(); $('#nome').textContent = document.title = r.nomeQuiz; if (guarda.ler('quizToken')) return telaInicio(); if (/^#senha=/.test(location.hash)) { telaCodigo(); $('#apelido').value = decodeURIComponent(location.hash.slice(7)); $('#codigo').focus(); } else telaEntrada(); })
+  pedir('config').then(function (r) { publico = r; rodape(); $('#nome').textContent = document.title = r.nomeQuiz; if (guarda.ler('quizToken')) return telaInicio(); if (location.hash === '#paroco') telaPrimeiro(); else if (/^#senha=/.test(location.hash)) { telaCodigo(); $('#apelido').value = decodeURIComponent(location.hash.slice(7)); $('#codigo').focus(); } else telaEntrada(); })
     .catch(function (e) { mostrar('<div class="carta">' + RECADO + '<button class="b1" onclick="location.reload()">Tentar de novo</button></div>'); recado(e.message); });
 })();
 </script>

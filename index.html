@@ -592,7 +592,7 @@ function telaInicio() {
     var prox = r.missoes.filter(function (m) { return m.novas && !fezHoje(m); })[0], equipe = r.perfil !== 'participante';
     if (r.dia && !equipe) return telaDia();
     if (QUIZ.teste) prox = null;
-    mostrar(novidades(r) + '<section class="carta"><h2>Olá, ' + esc(r.apelido) + '!</h2>' + (r.dia ? '<button class="b2" data-v="dia">Responder à pergunta do dia</button>' : r.diaSegunda ? '<p class="leve">Você ainda tem uma chance na pergunta do dia.</p><button class="b2" data-v="dia">Tentar mais uma vez</button>' : '') +
+    mostrar(novidades(r) + '<section class="carta"><h2>Olá, ' + esc(r.apelido) + '!</h2>' + (r.dia ? '<button class="b2" data-v="dia">Responder ao Quiz Senha</button>' : '') +
       '<div class="numeros" style="margin-top:14px"><div><b>' + r.pontosMes + '</b><span>pontos no mês</span></div><div><b>' + r.dias + '</b><span>' + (r.dias === 1 ? 'dia seguido' : 'dias seguidos') + '</span></div><div><b>' + r.recorde + '</b><span>seu recorde</span></div></div>' + (r.dias >= 3 ? '<button class="elo" data-arte="dias">Compartilhar os meus ' + r.dias + ' dias seguidos</button>' : '') +
       (prox ? '<button class="b1" data-jogar="' + esc(prox.id) + '">' + (prox.certas ? 'Continuar: ' : 'Quiz: ') + esc(prox.titulo) + '</button>' : QUIZ.teste || (r.domingos.length && !r.missoes.length) ? '' : '<p class="leve" style="margin-top:16px">' + (r.missoes.length ? (r.missoes.some(fezHoje) ? 'Por hoje é só. Amanhã tem mais!' : r.missoes.every(function (m) { return m.certas === m.total; }) ? 'Você acertou tudo o que está aberto. Muito bem!' : 'Você já jogou tudo o que está aberto. Dá para treinar em Missões.') : 'Ainda não há missão aberta.') + '</p>') + '</section><div id="domingos">' + cartaoDomingo(r.domingos) + '</div>' + cartaoJornadas(r) + recomeco +
       '<section class="carta"><div class="apps">' + (QUIZ.teste && !r.missoes.some(function (m) { return m.trilha !== 'Jornadas'; }) ? '' : app('missoes', 'Missões', 'missoes')) + app('colocacao', 'Colocação', 'colocacao') + (r.perfil === 'participante' ? (QUIZ.teste ? '' : app('amigos', 'Amigos de Quiz', 'amigos', r.pedidosAmizade)) + app('sugerir', 'Sugerir pergunta', 'sugerir') : '') + app('distintivos', 'Distintivos', 'distintivos') + app('cadastro', 'Meu cadastro', 'meu') + app('guia', 'Como funciona', 'guia') + (contaIgreja() ? '<a class="app" href="' + esc(contaIgreja()) + '" target="_blank" rel="noopener"><i>' + icone('conta') + '</i>Nosso Instagram</a>' : '') + '</div></section>' +
@@ -602,7 +602,7 @@ function telaInicio() {
 }
 function guia(i) {
   var V = Object.assign({sugestao: eu.bonusSugestao}, eu.valores), P = [['Bem-vindo!', 'Cada missão traz perguntas para conhecer melhor a fé. Quem acerta vê a explicação e onde está a resposta.'],
-    ['Pergunta do dia', 'A primeira coisa de cada dia é uma pergunta. Responda, certo ou errado, e o jogo se abre.'],
+    ['Quiz Senha', 'Para usar o Quiz em cada dia, você acerta uma pergunta. Se errar as duas chances, vem outra, mais fácil.' + (V.perdeSenha ? ' Quem erra tudo perde ' + pl(V.perdeSenha, 'ponto', 'pontos') + ' e entra assim mesmo.' : '') + ' Não é a senha da sua conta.'],
     ['Pontos', 'Pergunta fácil vale ' + V.facil + ', média ' + V.medio + ' e difícil ' + V.dificil + '. A dica tira ' + V.dica + '% do valor. Quem erra tenta mais uma vez, valendo metade.'],
     ['Cinco por dia', 'Em cada Jornada, são até ' + eu.limiteMissao + ' perguntas novas por dia. No dia seguinte tem mais.'],
     ['Dias seguidos', 'A cada 3 dias seguidos, mais ' + V.tres + ' pontos. Semana completa, de domingo a sábado, mais ' + V.semana + '. Se faltar um dia, a conta recomeça, mas o recorde fica.']];
@@ -631,11 +631,12 @@ function jogar(id) {
   espera('Preparando a missão…');
   return pedir('iniciar', {missao: id}).then(function (r) { aberta = {t: r, i: 0, seq: 0}; if (r.limite) telaAmanha(r); else if (r.escolher) telaNivel(); else telaPergunta(); }).catch(function (e) { if (!e.sair) return telaInicio().then(function () { recado(e.message); }); });
 }
-// Pergunta do dia: usa a mesma tela da missão. Responder abre o jogo, certo ou errado.
+// Quiz Senha: a pergunta que abre o jogo do dia. Usa a mesma tela da missão. Quem erra as duas chances recebe outra pergunta, que já vem na volta.
 function telaDia() {
-  var q = eu.dia || eu.diaSegunda; if (!q) return telaInicio();
-  aberta = {dia: true, t: {titulo: 'Pergunta do dia', perguntas: [q], feitas: 0, total: 1}, i: 0};
-  mostrar('<section class="carta"><h2>Pergunta do dia</h2><p class="leve">' + (eu.dia ? 'Responda para abrir o jogo. Vale mesmo se errar. · ' : '') + NIVEL[q.nivel] + '</p><p class="pergunta" id="q" tabindex="-1" style="margin-top:14px">' + esc(q.enunciado) + '</p>' + opcoesTela(q) + RECADO + '<div id="volta"></div></section>');
+  var q = eu.dia; if (!q) return telaInicio();
+  aberta = {dia: true, t: {titulo: 'Quiz Senha', perguntas: [q], feitas: 0, total: 1}, i: 0};
+  var perde = q.perde ? 'você perde ' + pl(q.perde, 'ponto', 'pontos') + ', mas o jogo abre' : 'o jogo abre assim mesmo';
+  mostrar('<section class="carta"><h2>Quiz Senha</h2><p>' + (q.outra ? '<b>Segunda e última pergunta.</b> Acerte e o jogo de hoje abre. Se errar as duas chances, ' + perde + '.' : '<b>Acerte uma pergunta para usar o Quiz hoje.</b> Você tem duas chances. Se errar, vem mais uma pergunta. Se errar tudo, ' + perde + '.') + '</p>' + (q.outra ? '' : '<p class="leve">Não é a senha da sua conta.</p>') + '<p class="pergunta" id="q" tabindex="-1" style="margin-top:14px">' + esc(q.enunciado) + '</p>' + opcoesTela(q) + RECADO + '<div id="volta"></div></section>');
 }
 function valendo(q) { return (q.segunda ? 'A segunda chance' : 'Esta pergunta') + (q.vale ? ' vale ' + pl(q.vale, 'ponto', 'pontos') : ' é só para treinar'); }
 function faixaDica(q) { // a dica, o botão que a pede com o preço, ou nada
@@ -653,7 +654,7 @@ function pedirDica(b) {
 }
 function vale2(q) { return q.vale ? 'Acertando agora, vale ' + pl(q.vale, 'ponto', 'pontos') + '.' : ''; }
 function opcoesTela(q) { return '<p class="leve" id="valendo">' + valendo(q) + '</p>' + q.opcoes.map(function (o, i) { return '<button class="op' + (i === q.eliminada ? ' errada" disabled' : '"') + ' data-op="' + i + '"><span>' + 'ABCD'.charAt(i) + '</span>' + esc(o) + '</button>'; }).join('') + '<button class="elo" data-op="-1">' + (q.segunda ? 'Deixar passar' : 'Não sei') + '</button><div id="dica">' + faixaDica(q) + '</div>'; }
-function extrasDia(b) { return b ? '<p class="leve">' + ['+' + b.pontos + ' por responder hoje'].concat(b.tres ? '+' + b.tres + ' pelos ' + b.dias + ' dias seguidos' : [], b.semana ? '+' + b.semana + ' pela semana completa' : []).join('<br>') + '</p>' : ''; }
+function extrasDia(b) { return b && (b.pontos || b.tres || b.semana) ? '<p class="leve">' + (b.pontos ? ['+' + b.pontos + ' por participar hoje'] : []).concat(b.tres ? '+' + b.tres + ' pelos ' + b.dias + ' dias seguidos' : [], b.semana ? '+' + b.semana + ' pela semana completa' : []).join('<br>') + '</p>' : ''; }
 function telaPergunta() {
   var t = aberta.t, q = t.perguntas[aberta.i], n = t.feitas + aberta.i + 1;
   mostrar('<section class="carta"><small class="leve">' + esc(t.titulo) + ' · ' + n + ' de ' + t.total + ' · ' + NIVEL[q.nivel] + '</small><div class="barra"><i style="width:' + (n - 1) / t.total * 100 + '%"></i></div><p class="pergunta" id="q" tabindex="-1">' + esc(q.enunciado) + '</p>' +
@@ -679,8 +680,8 @@ function responder(op) {
     }
     bs.forEach(function (b) { var i = Number(b.dataset.op); if (i < 0) b.remove(); else if (!b.classList.contains('errada')) b.classList.add(r.certa && i === r.posicaoCerta ? 'certa' : i === op ? 'errada' : 'fora'); });
     aberta.r = r; if (r.escolher) aberta.t.escolher = r.escolher; if (bd) $('#dica').innerHTML = ''; $('#valendo').textContent = '';
-    $('#volta').innerHTML = '<div class="volta" role="status"><strong>' + (r.certa ? 'Certo!' : 'Não foi desta vez') + '</strong>' + (r.pontos ? ' <span class="selo">+' + pl(r.pontos, 'ponto', 'pontos') + '</span>' : '') + (r.aviso ? '<p class="leve">' + esc(r.aviso) + '</p>' : '') + extrasDia(r.bonusDia) +
-      (r.certa ? '<p>' + esc(r.explicacao) + '</p><p class="fonte">Onde está: ' + esc(r.fonte) + '</p>' : '') + enviadaPor(r.credito) + '<button class="b1" data-proxima>' + (aberta.dia ? 'Abrir o jogo' : r.limite ? 'Ver o resultado de hoje' : r.resumo ? 'Ver o resultado' : r.escolher && comPergunta(r.escolher).length > 1 ? 'Escolher a próxima' : 'Próxima pergunta') + '</button></div>';
+    $('#volta').innerHTML = '<div class="volta" role="status"><strong>' + (r.certa ? 'Certo!' : 'Não foi desta vez') + '</strong>' + (r.pontos ? ' <span class="selo">+' + pl(r.pontos, 'ponto', 'pontos') + '</span>' : '') + (r.aviso ? '<p class="leve">' + esc(r.aviso) + '</p>' : '') + (!r.outra ? '' : '<p>Você ainda pode abrir o jogo: falta uma pergunta, ' + {facil: 'fácil', medio: 'média', dificil: 'difícil'}[r.outra.nivel] + '.</p>') + ('perdeu' in r ? '<p>' + (r.perdeu ? 'Você perdeu ' + pl(r.perdeu, 'ponto', 'pontos') + ', mas o jogo de hoje está aberto. Amanhã tem outra!' : 'O jogo de hoje está aberto assim mesmo. Amanhã tem outra!') + '</p>' : '') + extrasDia(r.bonusDia) +
+      (r.certa ? '<p>' + esc(r.explicacao) + '</p><p class="fonte">Onde está: ' + esc(r.fonte) + '</p>' : '') + enviadaPor(r.credito) + '<button class="b1" data-proxima>' + (aberta.dia ? r.outra ? 'Ir para a segunda pergunta' : 'Abrir o jogo' : r.limite ? 'Ver o resultado de hoje' : r.resumo ? 'Ver o resultado' : r.escolher && comPergunta(r.escolher).length > 1 ? 'Escolher a próxima' : 'Próxima pergunta') + '</button></div>';
     $('#volta .b1').focus({preventScroll: true}); $('#volta').scrollIntoView({block: 'nearest', behavior: 'smooth'});
   }).catch(function (e) { // só dá para repetir a mesma resposta: se ela já tiver chegado, o servidor devolve o que gravou e não conta de novo
     pronto(); if (e.sair) return; recado(e.message);
@@ -706,7 +707,7 @@ function sortear(nivel, b) {
   return comBotao(b, function () { return pedir('proximaDaJornada', {tentativa: aberta.t.tentativa, nivel: nivel}).then(function (t) { aberta = {t: t, i: 0}; if (t.limite) telaAmanha(t); else telaPergunta(); }); }, 'Sorteando…');
 }
 function proxima(b) {
-  if (aberta.dia) return telaInicio();
+  if (aberta.dia) { eu.dia = aberta.r.outra; return telaDia(); } // sem outra pergunta, volta ao início, já com o jogo aberto
   if (aberta.r.limite) return telaAmanha(aberta.r);
   var s = aberta.r.resumo, l = !s && aberta.r.escolher && comPergunta(aberta.r.escolher);
   if (l) { if (l.length === 1) return sortear(l[0].nivel, b); aberta.t.feitas++; return telaNivel(); }
@@ -1013,7 +1014,7 @@ function telaAjustes(aviso) {
   return pedir('admConfig').then(function (r) {
     var x = r.valores, n = function (k, t) { return campo(k, t, 'type="number" min="0" inputmode="numeric"', x[k]); }, s = function (k, t, o) { return '<label for="' + k + '">' + t + '</label><select id="' + k + '">' + Object.keys(o).map(function (i) { return '<option value="' + i + '"' + (x[k] === i ? ' selected' : '') + '>' + o[i] + '</option>'; }).join('') + '</select>'; };
     mostrar('<form class="carta" data-f="admConfig"><h2>Ajustes</h2>' + campo('nomeQuiz', 'Nome do Quiz', 'required', x.nomeQuiz) + campo('instagram', 'Conta do Quiz no Instagram, só o que vem depois do @ (pode deixar vazio)', 'autocapitalize="none" autocomplete="off"', x.instagram) + campo('direct', 'Conta do Padre do Quiz, que recebe os pedidos de senha no direct (vazio = a mesma de cima)', 'autocapitalize="none" autocomplete="off"', x.direct) + '<h3>Pontos</h3>' + n('pontosFacil', 'Pergunta fácil') + n('pontosMedio', 'Pergunta média') + n('pontosDificil', 'Pergunta difícil') + n('descontoDica', 'Quanto a dica tira do valor da pergunta, em por cento') + n('limiteMissao', 'Perguntas novas por dia em cada Jornada ou desafio (0 = sem limite)') + n('limiteDia', 'Perguntas que valem pontos por dia, somando tudo (0 = sem limite)') + n('bonusSugestao', 'Pergunta sugerida e aprovada') + n('sugestoesMes', 'Sugestões que valem pontos por mês, para cada pessoa (0 = sem limite)') +
-      '<h3>Pergunta do dia e dias seguidos</h3>' + s('perguntaDia', 'Pergunta do dia abre o jogo', {sim: 'Sim', nao: 'Não. O dia conta ao responder qualquer pergunta'}) + n('pontosDia', 'Por fazer a pergunta do dia, mesmo errando') + n('bonusTres', 'A cada 3 dias seguidos') + n('bonusSemana', 'Semana completa, de domingo a sábado') +
+      '<h3>Quiz Senha e dias seguidos</h3>' + s('perguntaDia', 'O Quiz Senha abre o jogo do dia', {sim: 'Sim', nao: 'Não. O dia conta ao responder qualquer pergunta'}) + n('pontosDia', 'Por acertar o Quiz Senha, além dos pontos da pergunta') + n('perdeSenha', 'Quem erra tudo no Quiz Senha perde (0 = não perde)') + n('bonusTres', 'A cada 3 dias seguidos') + n('bonusSemana', 'Semana completa, de domingo a sábado') +
       '<h3>Competição dos servos</h3>' + campo('servosInicio', 'Começa em (vazio = vale o mês)', 'type="date"', x.servosInicio) + campo('servosFim', 'Termina em', 'type="date"', x.servosFim) + '<h3>Pessoas</h3>' + s('ranking', 'Colocação', {proprio: 'Cada um vê só a sua', podio: 'Todos veem os três primeiros', aberto: 'Todos veem a lista inteira'}) + s('aprovacao', 'Quem espera aprovação para entrar', {menores: 'Menores de 18 anos', todos: 'Todos', ninguem: 'Ninguém'}) + campo('grupos', 'Grupos, separados por vírgula (pode deixar vazio)', '', x.grupos) + RECADO + '<button class="b1">Salvar</button>' + VOLTAR + '</form>');
     if (aviso) recado(aviso, true);
   }).catch(erroTela);

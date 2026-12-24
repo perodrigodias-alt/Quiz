@@ -136,6 +136,7 @@ h3.dois{display:flex;justify-content:space-between;gap:12px}
 #guia{position:fixed;inset:0;background:rgba(30,15,10,.55);display:grid;place-items:end center;padding:18px;z-index:9}
 #guia .carta{max-width:460px;margin:0;width:100%}
 .codigo{font:700 32px var(--texto);letter-spacing:.14em;text-align:center;background:var(--papel);border-radius:12px;padding:14px;margin:12px 0;user-select:all}
+#calma{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:10;width:min(440px,calc(100% - 28px));display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;background:#1b2550;color:#fff;font:600 16px/1.35 var(--texto);box-shadow:0 8px 26px rgba(0,0,0,.35)}#calma:empty{display:none}#calma i{flex:none;position:relative;width:40px;height:40px;border-radius:50%;background:#fff var(--rosto,none) center/36px no-repeat}#calma i::after{content:"";position:absolute;inset:-4px;border:4px solid #f28c1a;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite}
 .carregando{text-align:center;padding:40px 0;color:var(--suave)}
 .carregando img{width:210px;animation:pulsa 1.2s ease-in-out infinite alternate}
 @keyframes pulsa{from{opacity:.35}to{opacity:1}}
@@ -168,6 +169,7 @@ footer{text-align:center;font-size:14px;color:var(--suave);padding:0 0 30px}
 <main class="caixa" id="tela" aria-live="polite"></main>
 <footer class="caixa" id="pe"></footer>
 <div id="porcima"></div>
+<div id="calma" role="status"></div>
 <script>// Cor litúrgica do dia no Brasil, calculada pela data, sem consultar outro site.
 // corLiturgica('2027-03-28') -> {cor: 'branco', nome: 'Domingo de Páscoa'}
 // Conta os tempos, os domingos, as solenidades e as festas. As memórias dos dias de semana não entram.
@@ -450,10 +452,16 @@ function comPrazo(url, o) { // desiste depois de 45 segundos, para a tela não f
 // Com muita gente ao mesmo tempo, o Google recusa ou demora. A página espera um pouco e tenta de novo sozinha, cada pessoa num tempo sorteado.
 // "cheio" quer dizer que nada foi feito: dá para repetir tudo. Sem resposta nenhuma, só repete o que não conta duas vezes no servidor.
 var REPETE = /^(config|entrar|inicio|iniciar|proximaDaJornada|responder|responderDia|dica|colocacao|distintivos|amigos|minhasSugestoes|adm(Perguntas|Pessoas|Sugestoes|Problemas|Colocacao|Destaques))$/;
+function avisarEspera(frase) { // no lugar em que a pessoa já está olhando; se a tela não tem esse lugar, ou se ele está fora da vista, numa faixa embaixo
+  var e = $('#vendo') || $('.carregando p'), l; if (e) { e.textContent = frase; l = e.getBoundingClientRect(); }
+  $('#calma').innerHTML = l && l.top >= 0 && l.bottom <= innerHeight ? '' : '<i></i><span>' + frase + '</span>';
+}
 function comInsistencia(p, n) {
   var ida = window.QUIZ_PREVIA ? window.QUIZ_PREVIA(p) : comPrazo(QUIZ.servidor, {method: 'POST', body: JSON.stringify(p)});
+  var lento = setTimeout(function () { if (!$('#vendo')) avisarEspera('Está demorando um pouco. Nada se perde: já vai…'); }, 7000), fim = function () { clearTimeout(lento); $('#calma').innerHTML = ''; };
+  ida.then(fim, fim);
   var outra = function (frase) {
-    var e = $('#vendo') || $('.carregando p'); if (e) e.textContent = frase;
+    avisarEspera(frase);
     return new Promise(function (ok) { setTimeout(ok, (1 + Math.random()) * Math.min(12000, 1000 * Math.pow(2, n))); }).then(function () { return comInsistencia(p, n + 1); });
   };
   return ida.then(function (r) { return r.cheio && n < 9 ? outra(n < 2 ? 'Muita gente jogando agora. Já vai…' : 'O Quiz está cheio neste minuto. O seu lugar está guardado e nada se perde: já vai…') : r; }, function () {
@@ -505,7 +513,13 @@ function contaIgreja() { var c = (eu || publico).instagram; return c ? 'https://
 function rodape() { var u = contaIgreja(); $('#pe').innerHTML = (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">Siga a gente no Instagram</a><br>' : '') + '<button class="elo" style="margin:0" data-v="problema">Contar um problema</button>'; }
 
 // ---------- entrada ----------
+// Os ajustes públicos só são pedidos quando a tela de entrada vai aparecer: quem já está dentro abre o Quiz com uma ida a menos ao servidor.
+function abrirPublico() {
+  return pedir('config', linkServos ? {linkServos: linkServos} : linkCanal ? {canal: linkCanal} : {}).then(function (r) { publico = r; rodape(); $('#nome').textContent = document.title = r.nomeQuiz; return r; });
+}
+function semAbrir(e) { mostrar('<div class="carta">' + RECADO + '<button class="b1" onclick="location.reload()">Tentar de novo</button></div>'); recado(e.message); }
 function telaEntrada(aviso) {
+  if (!publico.nomeQuiz) { espera(); return abrirPublico().then(function () { telaEntrada(aviso); }).catch(semAbrir); }
   mostrar('<form class="carta" data-f="entrar"><h2>' + (linkServos ? SERVOS_T : 'Entrar') + '</h2>' + (linkServos ? '<p class="leve">Entre com o seu cadastro. Depois é só confirmar.</p>' : '') + campoU('apelido', 'Nome de usuário') + campo('senha', 'Senha', 'type="password" autocomplete="current-password" required') +
     '<label class="marcar"><input type="checkbox" id="fica"> Continuar conectado neste celular</label>' + RECADO + '<button class="b1">Entrar</button>' + (semVagas() ? '' : '<button type="button" class="b2" data-v="cadastro">Primeira vez aqui</button>') +
     '<div style="margin-top:8px"><button type="button" class="elo" data-v="esqueci">Esqueci minha senha</button>' + (publico.temParoco === false ? '<button type="button" class="elo" data-v="primeiro">Primeiro acesso do pároco</button>' : '') + (linkServos ? NAO_SERVO : '') + '</div></form>');
@@ -713,7 +727,7 @@ function pedirDica(b) {
   var q = aberta.t.perguntas[aberta.i], ops = tela.querySelectorAll('[data-op]:not(:disabled)');
   if (aberta.vendo) return; aberta.vendo = true; ops.forEach(function (x) { x.disabled = true; });
   var fim = function () { aberta.vendo = false; ops.forEach(function (x) { x.disabled = false; }); };
-  return comBotao(b, function () { return pedir('dica', {tentativa: aberta.t.tentativa, pergunta: q.id}).then(function (r) {
+  return comBotao(b, function () { return pedir('dica', {tentativa: aberta.t.tentativa, pergunta: q.id, passe: q.passe}).then(function (r) {
     fim(); delete q.valeDica; q.dica = r.dica; q.vale = r.vale;
     $('#dica').innerHTML = faixaDica(q); $('#valendo').textContent = valendo(q); if ($('#vale2')) $('#vale2').textContent = vale2(q);
     $('#dica').scrollIntoView({block: 'nearest', behavior: 'smooth'});
@@ -735,7 +749,7 @@ function responder(op) {
   $('#volta').innerHTML = '<div class="volta" role="status">' + (op < 0 ? '<i class="roda"></i>' : '') + '<span id="vendo">Conferindo a sua resposta…</span></div>'; $('#volta').scrollIntoView({block: 'nearest', behavior: 'smooth'});
   var demora = setTimeout(function () { if ($('#vendo')) $('#vendo').textContent = 'Ainda conferindo. Está demorando um pouco, mas a sua resposta foi enviada.'; }, 8000);
   var pronto = function () { clearTimeout(demora); aberta.vendo = false; bs.forEach(function (b) { b.classList.remove('vendo'); }); };
-  return pedir(aberta.dia ? 'responderDia' : 'responder', {tentativa: aberta.t.tentativa, pergunta: q.id, opcao: op, vez: q.segunda ? 2 : 1}).then(function (r) {
+  return pedir(aberta.dia ? 'responderDia' : 'responder', {tentativa: aberta.t.tentativa, pergunta: q.id, opcao: op, vez: q.segunda ? 2 : 1, passe: q.passe}).then(function (r) {
     pronto();
     if (r.segunda) { // errou a primeira: a página só fica sabendo que errou
       ['segunda', 'eliminada', 'vale', 'valeDica', 'dica'].forEach(function (k) { if (k in r) q[k] = r[k]; });
@@ -772,13 +786,15 @@ function telaNivel() {
     RECADO + '<button class="elo" data-v="inicio">Parar por agora</button></section>');
 }
 function sortear(nivel, b) {
+  var t = aberta.t, n = t.escolher.filter(function (x) { return x.nivel === nivel; })[0];
+  if (n && n.q) { aberta = {t: Object.assign({}, t, {perguntas: [n.q]}), i: 0}; return telaPergunta(); } // a pergunta já veio junto com a resposta de antes: não precisa de outra ida ao servidor
   return comBotao(b, function () { return pedir('proximaDaJornada', {tentativa: aberta.t.tentativa, nivel: nivel}).then(function (t) { aberta = {t: t, i: 0}; if (t.limite) telaAmanha(t); else telaPergunta(); }); }, 'Sorteando…');
 }
 function proxima(b) {
   if (aberta.dia) { eu.dia = aberta.r.outra; return telaDia(); } // sem outra pergunta, volta ao início, já com o jogo aberto
   if (aberta.r.limite) return telaAmanha(aberta.r);
   var s = aberta.r.resumo, l = !s && aberta.r.escolher && comPergunta(aberta.r.escolher);
-  if (l) { if (l.length === 1) return sortear(l[0].nivel, b); aberta.t.feitas++; return telaNivel(); }
+  if (l) { aberta.t.feitas++; return l.length === 1 ? sortear(l[0].nivel, b) : telaNivel(); }
   if (!s && ++aberta.i < aberta.t.perguntas.length) return telaPergunta();
   aberta.fim = s || {acertos: 0, total: 0, pontos: 0};
   telaResultado();
@@ -1196,12 +1212,11 @@ function vestirDia(iso) { // cor, desenho e frase do dia
 }
 (function () {
   faixaModo(); vestirDia(window.QUIZ_DIA || new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Sao_Paulo'}).format(new Date())); rodape(); espera();
-  pedir('config', linkServos ? {linkServos: linkServos} : linkCanal ? {canal: linkCanal} : {}).then(function (r) {
-    publico = r; rodape(); $('#nome').textContent = document.title = r.nomeQuiz;
+  if (guarda.ler('quizToken') && !linkServos) return telaInicio();
+  abrirPublico().then(function (r) {
     if (linkServos && !r.servos) { largarLink(); return telaServoPronto(SERVOS_T, 'Este link não vale mais. Peça o novo a quem o enviou. Você também pode entrar no Quiz normalmente.'); }
     if (guarda.ler('quizToken')) return telaInicio(); if (linkServos) return telaServos(); if (linkCanal) return telaCanal(); if (location.hash === '#paroco') telaPrimeiro(); else if (/^#senha=/.test(location.hash)) { telaCodigo(); $('#apelido').value = decodeURIComponent(location.hash.slice(7)); $('#codigo').focus(); } else telaEntrada();
-  })
-    .catch(function (e) { mostrar('<div class="carta">' + RECADO + '<button class="b1" onclick="location.reload()">Tentar de novo</button></div>'); recado(e.message); });
+  }).catch(semAbrir);
 })();
 </script>
 </body>

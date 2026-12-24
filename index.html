@@ -83,6 +83,7 @@ summary{cursor:pointer;padding:12px 0;font-weight:500;color:var(--c)}
 .item b{font-weight:600;display:block}.item small{color:var(--suave);font-size:14px;display:block}
 .item.eu{color:var(--c);font-weight:600}
 .selo{flex:none;font:600 14px var(--texto);color:var(--c)}
+.vez{display:flex;flex-direction:column}.vez small{order:2}.conta{display:block;margin-top:4px;font:700 25px/1.2 var(--titulo);font-variant-numeric:tabular-nums lining-nums;color:var(--c)}
 .barra{height:8px;border-radius:4px;background:var(--linha);overflow:hidden;margin:4px 0 18px}.barra i{display:block;height:100%;background:var(--c);transition:width .3s}
 .pergunta{font:700 27px/1.2 var(--titulo);margin:0 0 16px}
 .op{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:1.5px solid #cdbfa8;border-radius:14px;padding:12px 14px;min-height:60px;margin-top:10px;font:500 17px/1.3 var(--texto)}
@@ -385,7 +386,9 @@ var NIVEL = {facil: 'Fácil', medio: 'Médio', dificil: 'Difícil'};
 // Link dos servos (#servos=código): o código sai da barra de endereço assim que a página abre, para não ir junto numa foto da tela ou num endereço copiado.
 var linkServos = (/^#servos=([A-Za-z0-9]{6,30})$/.exec(location.hash) || [])[1] || '';
 if (linkServos) { guarda.por('quizServos', linkServos); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } else linkServos = guarda.ler('quizServos');
-addEventListener('hashchange', function () { if (/^#servos=/.test(location.hash)) location.reload(); }); // abriu o link com o Quiz já aberto na mesma aba
+// Convite do canal (#canal=código): só para os primeiros que concluírem o cadastro. Aqui o código fica na barra de endereço, para quem copiar o endereço passar o convite, e não a entrada comum.
+var linkCanal = (/^#canal=([A-Za-z0-9]{6,30})$/.exec(location.hash) || [])[1] || ''; if (linkCanal) { linkServos = ''; guarda.por('quizServos', ''); }
+addEventListener('hashchange', function () { if (/^#(servos|canal)=/.test(location.hash)) location.reload(); }); // abriu o link com o Quiz já aberto na mesma aba
 function largarLink() { linkServos = ''; guarda.por('quizServos', ''); }
 
 // ---------- conversa com o servidor ----------
@@ -395,15 +398,15 @@ function comPrazo(url, o) { // desiste depois de 45 segundos, para a tela não f
 }
 // Com muita gente ao mesmo tempo, o Google recusa ou demora. A página espera um pouco e tenta de novo sozinha, cada pessoa num tempo sorteado.
 // "cheio" quer dizer que nada foi feito: dá para repetir tudo. Sem resposta nenhuma, só repete o que não conta duas vezes no servidor.
-var REPETE = /^(config|inicio|iniciar|proximaDaJornada|responder|responderDia|dica|colocacao|distintivos|amigos|minhasSugestoes|adm(Perguntas|Pessoas|Sugestoes|Problemas|Colocacao|Destaques))$/;
+var REPETE = /^(config|entrar|inicio|iniciar|proximaDaJornada|responder|responderDia|dica|colocacao|distintivos|amigos|minhasSugestoes|adm(Perguntas|Pessoas|Sugestoes|Problemas|Colocacao|Destaques))$/;
 function comInsistencia(p, n) {
   var ida = window.QUIZ_PREVIA ? window.QUIZ_PREVIA(p) : comPrazo(QUIZ.servidor, {method: 'POST', body: JSON.stringify(p)});
   var outra = function (frase) {
     var e = $('#vendo') || $('.carregando p'); if (e) e.textContent = frase;
-    return new Promise(function (ok) { setTimeout(ok, (1 + Math.random()) * 1000 * Math.pow(2, n)); }).then(function () { return comInsistencia(p, n + 1); });
+    return new Promise(function (ok) { setTimeout(ok, (1 + Math.random()) * Math.min(12000, 1000 * Math.pow(2, n))); }).then(function () { return comInsistencia(p, n + 1); });
   };
-  return ida.then(function (r) { return r.cheio && n < 4 ? outra('Muita gente jogando agora. Já vai…') : r; }, function () {
-    if (REPETE.test(p.acao) && n < 3) return outra('A conexão está demorando. Tentando de novo…');
+  return ida.then(function (r) { return r.cheio && n < 9 ? outra(n < 2 ? 'Muita gente jogando agora. Já vai…' : 'O Quiz está cheio neste minuto. O seu lugar está guardado e nada se perde: já vai…') : r; }, function () {
+    if (REPETE.test(p.acao) && n < 8 && navigator.onLine !== false) return outra(n < 2 ? 'A conexão está demorando. Tentando de novo…' : 'Muita gente jogando agora. Nada se perde: já vai…');
     throw new Error('Sem conexão com o Quiz. Confira a internet e tente de novo.');
   });
 }
@@ -413,7 +416,7 @@ function pedir(acao, dados) {
   return comInsistencia(p, 0).then(function (r) {
     if (r.ok) return r;
     if (r.sair && eu) { eu = null; guarda.por('quizToken', ''); telaEntrada(r.erro); }
-    var e = new Error(r.erro); e.sair = r.sair; throw e;
+    var e = new Error(r.erro); e.sair = r.sair; e.semVaga = r.semVaga; if (r.espera) telaInicio(); throw e;
   });
 }
 function recado(txt, bom) { var r = $('#recado'); if (r) { r.className = 'recado ' + (bom ? 'bom' : 'ruim'); r.textContent = txt; r.hidden = !txt; r.scrollIntoView({block: 'nearest'}); } }
@@ -452,7 +455,7 @@ function rodape() { var u = contaIgreja(); $('#pe').innerHTML = (u ? '<a href="'
 // ---------- entrada ----------
 function telaEntrada(aviso) {
   mostrar('<form class="carta" data-f="entrar"><h2>' + (linkServos ? SERVOS_T : 'Entrar') + '</h2>' + (linkServos ? '<p class="leve">Entre com o seu cadastro. Depois é só confirmar.</p>' : '') + campoU('apelido', 'Nome de usuário') + campo('senha', 'Senha', 'type="password" autocomplete="current-password" required') +
-    '<label class="marcar"><input type="checkbox" id="fica"> Continuar conectado neste celular</label>' + RECADO + '<button class="b1">Entrar</button><button type="button" class="b2" data-v="cadastro">Primeira vez aqui</button>' +
+    '<label class="marcar"><input type="checkbox" id="fica"> Continuar conectado neste celular</label>' + RECADO + '<button class="b1">Entrar</button>' + (semVagas() ? '' : '<button type="button" class="b2" data-v="cadastro">Primeira vez aqui</button>') +
     '<div style="margin-top:8px"><button type="button" class="elo" data-v="esqueci">Esqueci minha senha</button>' + (publico.temParoco === false ? '<button type="button" class="elo" data-v="primeiro">Primeiro acesso do pároco</button>' : '') + (linkServos ? NAO_SERVO : '') + '</div></form>');
   if (aviso) recado(aviso);
 }
@@ -460,12 +463,26 @@ function telaEntrada(aviso) {
 var SERVOS_T = 'Acesso dos servos do Santuário', NAO_SERVO = '<button type="button" class="elo" data-naoservo>Não sou servo</button>',
   SERVO_SIM = 'Você está confirmado entre os servos do Santuário. A competição de vocês fica em Colocação, em Servos.', SERVO_ESPERA = 'O Padre Rodrigo ainda vai confirmar você como servo. Enquanto isso, pode jogar normalmente.';
 function telaServos() {
-  mostrar('<section class="carta"><h2>' + SERVOS_T + '</h2><p>Por aqui você entra no Quiz já confirmado como servo do ' + esc(QUIZ.servosDe) + ' e participa da competição dos servos.</p><button class="b1" data-v="cadastro">Primeira vez aqui</button><button class="b2" data-v="entrada">Já tenho cadastro no Quiz</button>' + NAO_SERVO + '</section>');
+  mostrar('<section class="carta"><h2>' + SERVOS_T + '</h2><p>Por aqui você entra no Quiz já confirmado como servo do ' + esc(QUIZ.servosDe) + ' e participa da competição dos servos.</p><p><b>Já se cadastrou por outro convite?</b> Entre com a mesma conta. Os seus pontos continuam.</p><button class="b1" data-v="entrada">Já tenho cadastro no Quiz</button><button class="b2" data-v="cadastro">Primeira vez aqui</button>' + NAO_SERVO + '</section>');
 }
 function telaVirarServo() { // já está dentro
   mostrar('<form class="carta" data-f="virarServo"><h2>' + SERVOS_T + '</h2><p>Você está no Quiz como <b>' + esc(eu.apelido) + '</b>. Os seus pontos continuam os mesmos.</p>' + caixa('feServo', '<b>Autorizo guardar que sou servo do ' + esc(QUIZ.servosDe) + ', só para o Quiz.</b>') + RECADO + '<button class="b1">Entrar como servo</button><button type="button" class="elo" data-naoservo>Agora não</button></form>');
 }
 function telaServoPronto(titulo, txt) { mostrar('<section class="carta"><h2>' + titulo + '</h2><p>' + txt + '</p><button class="b1" data-v="' + (guarda.ler('quizToken') ? 'inicio' : 'entrada') + '">Continuar</button></section>'); }
+// Convite do canal: os primeiros jogam na hora; os outros se inscrevem e esperam a hora marcada. Se ele foi desligado ou trocado, não há caminho para o cadastro comum.
+function semVagas() { return !!linkCanal && !(publico.canal && publico.canal.vale); }
+function horaDoCanal(k) { return quandoAbre({inicio: k.abre}, k.abreEm).replace('Abre ', ''); } // "amanhã às 12h"
+function telaCanal() {
+  if (semVagas()) return telaSemVaga(); var k = publico.canal, fila = k.abreEm > 0;
+  mostrar('<section class="carta"><h2>Convite do canal</h2>' + (!fila ? '<p>Faça o seu cadastro e comece a jogar.</p>' : k.restam ? '<p>Os <b>' + k.vagas + ' primeiros</b> que concluírem o cadastro já começam a jogar. <b>' + (k.restam === 1 ? 'Resta 1 vaga.' : 'Restam ' + k.restam + ' vagas.') + '</b></p><p>Quem vier depois garante a vaga e joga a partir de ' + horaDoCanal(k) + '.</p>' :
+    '<p>As ' + k.vagas + ' primeiras vagas já foram preenchidas, mas ainda dá para entrar.</p><p><b>Faça a sua inscrição agora: o Quiz abre para você ' + horaDoCanal(k) + '.</b></p>') + '<p class="leve">Esta é a versão de teste.</p><button class="b1" data-v="cadastro">Quero participar</button><button class="b2" data-v="entrada">Já tenho cadastro</button></section>');
+}
+function telaSemVaga() { mostrar('<section class="carta"><h2>Este convite já foi encerrado</h2><p>Obrigado por querer participar! O Quiz abre para todos em breve. Siga o Padre Rodrigo para saber quando.</p></section>' + convite() + '<button class="elo" data-v="entrada">Já tenho cadastro</button>'); }
+// Inscrito pelo canal, antes da hora. A contagem roda aqui, e no fim a tela entra sozinha.
+function telaEspera() {
+  eu.vez = {id: 'vez', inicio: eu.esperaAte, abreEm: eu.espera};
+  mostrar('<section class="carta" style="text-align:center"><h2>Sua vaga está garantida!</h2><p>Olá, ' + esc(eu.apelido) + '! O Quiz abre para você em</p><div class="vez">' + vaiAbrir(eu.vez) + '</div><p class="leve" style="margin-top:14px">Na hora marcada, esta tela abre sozinha. Se quiser fechar, é só voltar depois e entrar com o seu @ e a sua senha.</p><button class="elo" data-v="meu">Meu cadastro</button></section>' + convite() + RECADO);
+}
 function camposFe(x) { // paróquia, pastoral e servo: no cadastro e em Meu cadastro
   return campo('paroquia', 'Paróquia que você frequenta', 'maxlength="80" autocomplete="off"', x.paroquia) + caixa('semParoquia', 'Não tenho, ou prefiro não informar', x.semParoquia) +
     campo('pastoral', 'Pastoral ou movimento', 'maxlength="60" autocomplete="off" list="pastorais"', x.pastoral) + '<datalist id="pastorais">' + ['Acólitos e coroinhas', 'Apostolado da Oração', 'Catequese', 'Dízimo', 'Legião de Maria', 'Leitores', 'Liturgia', 'Ministros da Eucaristia', 'Música', 'Pascom', 'Pastoral da Família', 'Pastoral da Juventude', 'Vicentinos'].map(function (p) { return '<option>' + p; }).join('') + '</datalist>' + caixa('semPastoral', 'Não participo, ou prefiro não informar', x.semPastoral) +
@@ -474,7 +491,8 @@ function camposFe(x) { // paróquia, pastoral e servo: no cadastro e em Meu cada
 }
 function lerFe() { return {paroquia: v('semParoquia') ? '' : v('paroquia'), semParoquia: v('semParoquia'), pastoral: v('semPastoral') ? '' : v('pastoral'), semPastoral: v('semPastoral'), servo: linkServos ? true : v('servo'), feOk: v('feOk')}; }
 function telaCadastro() {
-  mostrar('<form class="carta" data-f="cadastrar"><h2>' + (linkServos ? SERVOS_T : 'Primeira vez aqui') + '</h2><p class="leve">Não pedimos nome completo, telefone nem documento.</p>' + campoU('apelido', 'Crie o seu nome de usuário') + '<p class="leve" style="margin-top:6px">Ele aparece se você ficar entre os três primeiros. Pode ser inventado.</p>' +
+  if (semVagas()) return telaSemVaga();
+  mostrar('<form class="carta" data-f="cadastrar"><h2>' + (linkServos ? SERVOS_T : 'Primeira vez aqui') + '</h2>' + (linkCanal && publico.canal.abreEm > 0 ? '<p><b>A vaga é sua quando o cadastro termina.</b></p>' : '') + '<p class="leve">Não pedimos nome completo, telefone nem documento.</p>' + campoU('apelido', 'Crie o seu nome de usuário') + '<p class="leve" style="margin-top:6px">Ele aparece se você ficar entre os três primeiros. Pode ser inventado.</p>' +
     campo('senha', 'Crie uma senha, com 6 letras ou números ou mais', 'type="password" autocomplete="new-password" required') + campo('senha2', 'Repita a senha', 'type="password" autocomplete="new-password" required') + camposFe({paroquia: linkServos ? QUIZ.servosDe : ''}) +
     ((publico.grupos || []).length ? '<label for="grupo">Grupo</label><select id="grupo"><option value="">Escolha</option>' + publico.grupos.map(function (g) { return '<option>' + esc(g) + '</option>'; }).join('') + '</select>' : '') +
     '<label for="idade">Quantos anos você tem?</label><select id="idade"><option value="">Escolha</option><option value="n">18 anos ou mais</option><option value="s">Menos de 18 anos</option></select>' +
@@ -520,9 +538,36 @@ function cartaoDomingo(l) {
   return Object.keys(ed).map(function (k) {
     var fim = ed[k].map(function (m) { return m.fim; }).filter(String).sort()[0], nat = /natal/i.test(k);
     return '<section class="carta"><h2>' + esc(k) + '</h2><p class="leve">Cada conjunto abre no seu dia' + (fim ? ', e dá para jogar até ' + br(fim).slice(0, 5) : '') + '. Os pontos contam só na colocação deste Quiz.</p>' + ed[k].map(function (m) {
-      return !m.aberto ? '<div class="item"><span class="cresce"><b>' + esc(m.titulo) + '</b><small>' + pl(m.total, 'pergunta', 'perguntas') + '</small></span><span class="selo">Abre em ' + br(m.inicio).slice(0, 5) + '</span></div>' :
+      return !m.aberto ? '<div class="item"><span class="cresce"><b>Quiz: ' + esc(m.titulo) + '</b><small>' + pl(m.total, 'pergunta', 'perguntas') + '</small>' + vaiAbrir(m) + '</span></div>' :
         m.feito ? '<div class="item"><span class="cresce"><b>' + esc(m.titulo) + '</b><small>Você já jogou' + (m.pontos ? ' e ganhou ' + pl(m.pontos, 'ponto', 'pontos') : '') + '</small></span><span class="selo">' + m.acertos + ' de ' + m.total + '</span></div>' : '<button class="b1" data-jogar="' + esc(m.id) + '">' + (m.comecou ? 'Continuar: ' : 'Quiz: ') + esc(m.titulo) + '</button>';
-    }).join('') + '<button class="elo" data-aba="domingo" data-edicao="' + esc(k) + '">Ver a colocação</button></section>'; }).join('');
+    }).join('') + (ed[k].some(function (m) { return m.aberto; }) ? '<button class="elo" data-aba="domingo" data-edicao="' + esc(k) + '">Ver a colocação</button>' : '') + '</section>'; }).join('');
+}
+// CONTAGEM REGRESSIVA (pedido dele, 23/12/2026), para toda missão com hora marcada. Conta a partir do que o servidor disse que falta, e não da hora do celular,
+// que pode estar errada. Roda só aqui, sem chamar o servidor. No fim, cada aparelho espera um tempo sorteado, para o servidor não receber todos no mesmo segundo.
+var bateHora = null;
+function dois(n) { return (n < 10 ? '0' : '') + n; }
+function falta(s) { var d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return (d ? pl(d, 'dia', 'dias') + ' ' : '') + (d || h ? h + 'h ' : '') + (s >= 60 ? (s >= 3600 ? dois(m) : m) + 'min ' : '') + (s >= 60 ? dois(s % 60) : s) + 's'; }
+function quandoAbre(m, s) { // s: segundos que faltam
+  var h = m.inicio.slice(11), t = h ? h.slice(0, 2) * 3600 + h.slice(3) * 60 : 0, n = Number(h.slice(0, 2));
+  return 'Abre ' + (s <= t ? 'hoje' : s <= t + 86400 ? 'amanhã' : 'em ' + br(m.inicio).slice(0, 5)) + (h ? (n < 2 ? ' à ' : ' às ') + n + 'h' + (h.slice(3) === '00' ? '' : h.slice(3)) : '');
+}
+function vaiAbrir(m) {
+  if (!m.ate) m.ate = Date.now() + m.abreEm * 1000;
+  if (!bateHora) bateHora = setInterval(contar, 1000); setTimeout(contar, 0);
+  return '<small data-quando="' + esc(m.id) + '"></small><span class="conta" role="timer" aria-live="off" data-abre="' + esc(m.id) + '"></span>';
+}
+function contar() {
+  var l = document.querySelectorAll('[data-abre]'); if (!l.length) { clearInterval(bateHora); bateHora = null; return; }
+  l.forEach(function (e) {
+    var id = e.dataset.abre, m = eu && eu.domingos.concat(eu.emBreve || [], eu.vez || []).filter(function (x) { return x.id === id; })[0]; if (!m) return;
+    var s = Math.ceil((m.ate - Date.now()) / 1000);
+    if (s > 0) { e.textContent = falta(s); e.previousElementSibling.textContent = quandoAbre(m, s).slice(id === 'vez' ? 5 : 0); return; }
+    m.sorteado = m.sorteado || Date.now() + 1000 + Math.random() * 1000 * (eu.espalha || 8); s = Math.ceil((m.sorteado - Date.now()) / 1000);
+    e.previousElementSibling.textContent = s > 8 ? 'Muita gente entrando ao mesmo tempo. A sua vez chega em' : ''; e.textContent = s > 8 ? falta(s) : 'Abrindo…';
+    if (s > 0) return;
+    if (!('aberto' in m)) { e.removeAttribute('data-abre'); telaInicio(); return; } // Jornada, ou a vez de quem esperava: o resto vem do servidor
+    m.aberto = true; $('#domingos').innerHTML = cartaoDomingo(eu.domingos);
+  });
 }
 // Convite para seguir o Padre Rodrigo (pedido dele, 23/12/2026). Seguir não dá pontos. Sem os logotipos das redes, que têm regras próprias.
 var SIGA = 'padrerodrigodias';
@@ -542,13 +587,14 @@ function telaInicio() {
     eu = r; $('#nome').textContent = document.title = r.nomeQuiz; rodape();
     if (linkServos && r.perfil === 'participante' && r.servo !== 'sim') return telaVirarServo();
     if (linkServos) { largarLink(); if (r.servo === 'sim') return telaServoPronto('Você já é dos servos!', SERVO_SIM); }
+    if (r.espera) return telaEspera();
     var recomeco = r.teste ? '<section class="carta"><h2>Usuário de teste</h2><p class="leve">Fora de todas as colocações. Recomeçar apaga só as suas respostas e os seus pontos.</p><button class="b2" data-recomecar>Recomeçar o teste</button></section>' : '';
     var prox = r.missoes.filter(function (m) { return m.novas && !fezHoje(m); })[0], equipe = r.perfil !== 'participante';
     if (r.dia && !equipe) return telaDia();
     if (QUIZ.teste) prox = null;
     mostrar(novidades(r) + '<section class="carta"><h2>Olá, ' + esc(r.apelido) + '!</h2>' + (r.dia ? '<button class="b2" data-v="dia">Responder à pergunta do dia</button>' : r.diaSegunda ? '<p class="leve">Você ainda tem uma chance na pergunta do dia.</p><button class="b2" data-v="dia">Tentar mais uma vez</button>' : '') +
       '<div class="numeros" style="margin-top:14px"><div><b>' + r.pontosMes + '</b><span>pontos no mês</span></div><div><b>' + r.dias + '</b><span>' + (r.dias === 1 ? 'dia seguido' : 'dias seguidos') + '</span></div><div><b>' + r.recorde + '</b><span>seu recorde</span></div></div>' + (r.dias >= 3 ? '<button class="elo" data-arte="dias">Compartilhar os meus ' + r.dias + ' dias seguidos</button>' : '') +
-      (prox ? '<button class="b1" data-jogar="' + esc(prox.id) + '">' + (prox.certas ? 'Continuar: ' : 'Quiz: ') + esc(prox.titulo) + '</button>' : QUIZ.teste || (r.domingos.length && !r.missoes.length) ? '' : '<p class="leve" style="margin-top:16px">' + (r.missoes.length ? (r.missoes.some(fezHoje) ? 'Por hoje é só. Amanhã tem mais!' : r.missoes.every(function (m) { return m.certas === m.total; }) ? 'Você acertou tudo o que está aberto. Muito bem!' : 'Você já jogou tudo o que está aberto. Dá para treinar em Missões.') : 'Ainda não há missão aberta.') + '</p>') + '</section>' + cartaoDomingo(r.domingos) + cartaoJornadas(r) + recomeco +
+      (prox ? '<button class="b1" data-jogar="' + esc(prox.id) + '">' + (prox.certas ? 'Continuar: ' : 'Quiz: ') + esc(prox.titulo) + '</button>' : QUIZ.teste || (r.domingos.length && !r.missoes.length) ? '' : '<p class="leve" style="margin-top:16px">' + (r.missoes.length ? (r.missoes.some(fezHoje) ? 'Por hoje é só. Amanhã tem mais!' : r.missoes.every(function (m) { return m.certas === m.total; }) ? 'Você acertou tudo o que está aberto. Muito bem!' : 'Você já jogou tudo o que está aberto. Dá para treinar em Missões.') : 'Ainda não há missão aberta.') + '</p>') + '</section><div id="domingos">' + cartaoDomingo(r.domingos) + '</div>' + cartaoJornadas(r) + recomeco +
       '<section class="carta"><div class="apps">' + (QUIZ.teste && !r.missoes.some(function (m) { return m.trilha !== 'Jornadas'; }) ? '' : app('missoes', 'Missões', 'missoes')) + app('colocacao', 'Colocação', 'colocacao') + (r.perfil === 'participante' ? (QUIZ.teste ? '' : app('amigos', 'Amigos de Quiz', 'amigos', r.pedidosAmizade)) + app('sugerir', 'Sugerir pergunta', 'sugerir') : '') + app('distintivos', 'Distintivos', 'distintivos') + app('cadastro', 'Meu cadastro', 'meu') + app('guia', 'Como funciona', 'guia') + (contaIgreja() ? '<a class="app" href="' + esc(contaIgreja()) + '" target="_blank" rel="noopener"><i>' + icone('conta') + '</i>Nosso Instagram</a>' : '') + '</div></section>' +
       (equipe ? '<section class="carta"><h2>' + (r.perfil === 'paroco' ? 'Modo pároco' : 'Coordenação') + '</h2><div class="apps" style="margin-top:14px">' + app('perguntas', 'Missões e perguntas', 'admPerguntas', r.emRevisao) + app('trazer', 'Trazer perguntas', 'admTrazer') + (r.perfil === 'paroco' ? app('sugerir', 'Perguntas sugeridas', 'admSugestoes', r.sugestoes) + app('problema', 'Problemas contados', 'admProblemas', r.problemas) : '') + app('pessoas', 'Pessoas', 'admPessoas', r.pendencias) + app('colocacao', 'Colocação completa', 'admColocacao') + (r.perfil === 'paroco' ? app('artes', 'Artes para postar', 'admArtes') + app('ajustes', 'Ajustes', 'admAjustes') : '') + '</div></section>' : '') + convite() + RECADO);
     if (guarda.ler('quizGuia') !== QUIZ.versaoGuia) guia(0);
@@ -570,7 +616,7 @@ function guia(i) {
 }
 function fezHoje(m) { return !!eu.limiteMissao && m.novas > 0 && m.hoje >= eu.limiteMissao; } // já respondeu às novas de hoje
 function itemMissao(m) { return '<button class="item" data-jogar="' + esc(m.id) + '"><span><b>' + esc(m.titulo) + '</b><small>' + (m.descricao ? esc(m.descricao) + '<br>' : '') + m.certas + ' de ' + m.total + ' certas' + (m.fim ? ', até ' + br(m.fim) : '') + (m.novas && m.hoje && eu.limiteMissao ? '<br>' + (fezHoje(m) ? 'Você já fez ' + (eu.limiteMissao === 1 ? 'a' : 'as ' + eu.limiteMissao) + ' de hoje' : m.hoje + ' de ' + eu.limiteMissao + ' feitas hoje') : '') + '</small></span><span class="selo">' + (fezHoje(m) ? 'Amanhã' : m.certas === m.total ? 'Completa' : !m.novas ? 'Feita' : m.novas < m.total ? pl(m.novas, 'nova', 'novas') : 'até ' + m.pontos + ' pts') + '</span></button>'; }
-function breve(trilha) { return (eu.emBreve || []).filter(function (m) { return m.trilha === trilha; }).map(function (m) { return '<div class="item"><span class="cresce"><b>' + esc(m.titulo) + '</b><small>' + esc(m.descricao) + '</small></span><span class="selo">Em breve</span></div>'; }).join(''); }
+function breve(trilha) { return (eu.emBreve || []).filter(function (m) { return m.trilha === trilha; }).map(function (m) { return '<div class="item"><span class="cresce"><b>' + esc(m.titulo) + '</b><small>' + esc(m.descricao) + '</small>' + (m.abreEm ? vaiAbrir(m) : '') + '</span>' + (m.abreEm ? '' : '<span class="selo">Em breve</span>') + '</div>'; }).join(''); }
 function cartaoJornadas(r) { var l = r.missoes.filter(function (m) { return m.trilha === 'Jornadas'; }).map(itemMissao).join('') + breve('Jornadas'); return l ? '<section class="carta"><h2>Jornadas</h2><p class="leve">Crescem aos poucos. Volte para responder às novas.</p>' + l + '</section>' : ''; }
 function telaMissoes() {
   var t = {}; (eu.emBreve || []).forEach(function (m) { t[m.trilha] = []; }); eu.missoes.forEach(function (m) { (t[m.trilha] = t[m.trilha] || []).push(m); });
@@ -689,7 +735,7 @@ function telaArte(a) { // a = {blocos: function (apelido) -> blocos, voltar, leg
     '<div id="arte" class="arte"><p class="leve">Fazendo a imagem…</p></div>' +
     (a.pessoal ? '<label class="marcar"><input type="checkbox" id="comApelido"' + (a.comApelido ? ' checked' : '') + '> <span>Pôr o meu @ na imagem</span></label>' + (eu.menor ? '<p class="leve">Antes de publicar, combine com o seu pai, a sua mãe ou o responsável.</p>' : '') : '') +
     (a.trocar ? '<button class="elo" data-trocar>Outra pergunta</button>' : '') + '<div id="acoes"></div>' +
-    (a.legenda ? '<label for="legenda">Legenda</label><textarea id="legenda" rows="9">' + esc(a.legenda) + '</textarea><button class="b2" data-copiar="legenda">Copiar a legenda</button>' : '<button class="b2" data-copiar="link">Copiar o link do Quiz</button><p class="leve" style="margin-top:10px">No Stories, toque nas figurinhas, escolha Link e cole. Assim quem vê pode abrir o Quiz.</p>') +
+    (a.legenda ? '<label for="legenda">Legenda</label><textarea id="legenda" rows="9">' + esc(a.legenda) + '</textarea><button class="b2" data-copiar="legenda">Copiar a legenda</button>' : QUIZ.teste ? '' : '<button class="b2" data-copiar="link">Copiar o link do Quiz</button><p class="leve" style="margin-top:10px">No Stories, toque nas figurinhas, escolha Link e cole. Assim quem vê pode abrir o Quiz.</p>') +
     RECADO + '<button class="elo" data-voltararte>Voltar</button></section>');
   return refazerArte();
 }
@@ -710,7 +756,7 @@ function compartilhar() {
   navigator.share({files: [arte.arquivo]}).catch(function (e) { if (e && e.name !== 'AbortError') recado('Não consegui abrir a lista de aplicativos. Use Baixar a imagem.'); });
 }
 function copiar(oque) {
-  var txt = oque === 'legenda' ? v('legenda') : oque === 'codigo' ? codigoNaTela : oque === 'servos' ? linkQuiz() + '#servos=' + linkPainel.codigo : linkQuiz(), certo = function () { recado({legenda: 'Legenda copiada.', codigo: 'Código copiado. Cole num lugar seguro.', servos: 'Link dos servos copiado.'}[oque] || 'Link copiado.', true); };
+  var txt = oque === 'legenda' ? v('legenda') : oque === 'codigo' ? codigoNaTela : oque === 'servos' ? linkQuiz() + '#servos=' + linkPainel.codigo : oque === 'canal' ? linkQuiz() + '#canal=' + canalPainel.codigo : linkQuiz(), certo = function () { recado({legenda: 'Legenda copiada.', codigo: 'Código copiado. Cole num lugar seguro.', servos: 'Link dos servos copiado.', canal: 'Convite copiado.'}[oque] || 'Link copiado.', true); };
   var jeitoAntigo = function () { var t = oque === 'legenda' ? $('#legenda') : document.body.appendChild(Object.assign(document.createElement('textarea'), {value: txt})), foi = false; t.select(); try { foi = document.execCommand('copy'); } catch (e) {} if (oque !== 'legenda') t.remove(); foi ? certo() : recado('Não consegui copiar. ' + (oque === 'legenda' ? 'Selecione o texto e copie.' : oque === 'codigo' ? 'Anote num papel.' : 'O link é ' + txt)); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(certo, jeitoAntigo); else jeitoAntigo();
 }
@@ -866,7 +912,7 @@ function telaAdmPerguntas() {
 }
 function telaAdmMissao(id, aviso) {
   var m = adm.missoes.filter(function (x) { return x.id === id; })[0] || {}, qs = adm.perguntas.filter(function (x) { return x.missao === id && x.situacao !== 'Arquivada'; }), par = eu.perfil === 'paroco';
-  mostrar('<form class="carta" data-f="admSalvarMissao" data-id="' + esc(m.id) + '"><h2>' + esc(m.titulo || 'Nova missão') + '</h2>' + campo('titulo', 'Título', 'required', m.titulo) + campo('trilha', 'Missão de quê? (Liturgia, Bíblia…)', 'required list="trilhas"', m.trilha) + '<datalist id="trilhas"><option>Liturgia<option>Bíblia</datalist>' + campo('descricao', 'Uma frase sobre ela', '', m.descricao) + '<label for="tipo">Tipo</label><select id="tipo">' + [['', 'Missão comum'], ['domingo', 'Quiz de Domingo (competição à parte)'], ['dia', 'Perguntas do dia (abrem o jogo)']].map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === (m.tipo || '') ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select>' + campo('edicao', 'Edição, só no Quiz de Domingo. Conjuntos com a mesma edição competem juntos', '', m.edicao) + campo('inicio', 'Abre em (pode deixar vazio)', 'type="date"', m.inicio) + campo('fim', 'Fecha em (vazio no Quiz de Domingo = até abrir o próximo)', 'type="date"', m.fim) + RECADO + '<button class="b1">Salvar</button>' +
+  mostrar('<form class="carta" data-f="admSalvarMissao" data-id="' + esc(m.id) + '"><h2>' + esc(m.titulo || 'Nova missão') + '</h2>' + campo('titulo', 'Título', 'required', m.titulo) + campo('trilha', 'Missão de quê? (Liturgia, Bíblia…)', 'required list="trilhas"', m.trilha) + '<datalist id="trilhas"><option>Liturgia<option>Bíblia</datalist>' + campo('descricao', 'Uma frase sobre ela', '', m.descricao) + '<label for="tipo">Tipo</label><select id="tipo">' + [['', 'Missão comum'], ['domingo', 'Quiz de Domingo (competição à parte)'], ['dia', 'Perguntas do dia (abrem o jogo)']].map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === (m.tipo || '') ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select>' + campo('edicao', 'Edição, só no Quiz de Domingo. Conjuntos com a mesma edição competem juntos', '', m.edicao) + caixa('sorteio', 'Sortear 5 para cada pessoa, só no Quiz de Domingo: 2 fáceis, 2 médias e 1 difícil', m.sorteio === 'sim') + campo('inicio', 'Abre em (pode deixar vazio)', 'type="date"', (m.inicio || '').slice(0, 10)) + campo('hora', 'A que horas (vazio = à 0h)', 'type="time"', (m.inicio || '').slice(11)) + campo('fim', 'Fecha em (vazio no Quiz de Domingo = até abrir o próximo)', 'type="date"', m.fim) + RECADO + '<button class="b1">Salvar</button>' +
     (par && m.id ? '<div class="fila">' + (m.situacao === 'Publicada' ? sit('missao', m.id, 'Rascunho', 'Tirar do ar') : sit('missao', m.id, 'Publicada', m.situacao === 'Em breve' ? 'Liberar para todos' : 'Publicar a missão')) + (m.situacao === 'Em breve' || m.tipo ? '' : sit('missao', m.id, 'Em breve', 'Fechar e mostrar “Em breve”')) + sit('missao', m.id, 'Arquivada', 'Arquivar') + '</div>' : '') + '</form>' +
     (m.id ? '<section class="carta"><h2>Perguntas</h2>' + qs.map(function (q) {
       return '<div style="border-top:1px solid var(--linha);padding:14px 0"><b>' + esc(q.enunciado) + '</b><p class="leve">' + ['a', 'b', 'c', 'd'].filter(function (k) { return q[k]; }).map(function (k) { return k === q.correta ? '<b style="color:var(--certo)">✓ ' + esc(q[k]) + '</b>' : esc(q[k]); }).join('<br>') + '</p><p>' + esc(q.explicacao) + '</p><p class="fonte">Fonte: ' + esc(q.fonte) + '<br>' + (q.dia ? 'Pergunta do dia ' + br(q.dia) + '. ' : '') + NIVEL[q.nivel] + '. ' + q.situacao + (q.revisadaPor && q.situacao === 'Publicada' ? ' por ' + esc(q.revisadaPor) : '') + '</p><div class="fila">' +
@@ -918,12 +964,25 @@ function mexerLink(b) {
   if (certeza && !b.dataset.certeza) { b.dataset.certeza = 1; b.textContent = certeza; return; }
   comBotao(b, function () { return pedir('admLinkServos', {op: op}).then(function () { return telaPessoas({novo: 'Link criado. Toque em Copiar o link.', desligar: 'Link desligado.', ligar: 'Link ligado.'}[op]); }); });
 }
+// O convite do canal: quantos jogam, quantos esperam a hora marcada, copiar, ajustar, trocar e desligar.
+var canalPainel = null;
+function cartaoCanal(k, gente) {
+  var quem = gente.filter(function (p) { return p.canal.replace(/e$/, '') === k.n; }).sort(function (a, b) { return a.entrouEm < b.entrouEm ? 1 : -1; }), bt = function (op, n) { return '<button type="button" class="b2 peq" data-canal="' + op + '">' + n + '</button>'; }, h = k.abre.slice(11) || '00:00'; canalPainel = k;
+  return '<form class="carta" data-f="ajustarCanal"><h2>Canal: ' + (k.abreEm > 0 ? k.ja + ' de ' + k.vagas + ' jogando' + (k.espera ? ', ' + k.espera + ' aguardando ' + (h === '12:00' ? 'o meio-dia' : 'as ' + h.replace(':', 'h').replace('h00', 'h')) : '') : pl(k.ja + k.espera, 'pessoa', 'pessoas') + ' jogando') + '</h2><p>' + (k.ligado ? 'Os ' + k.vagas + ' primeiros que concluírem o cadastro por este convite jogam na hora. Os outros se inscrevem e entram na hora marcada. Os servos e quem entra pelo endereço comum não contam.' : '<b>Está desligado.</b> Quem abrir o convite vê que ele foi encerrado. Quem já se inscreveu continua.') + '</p>' + (k.ligado ? '<button type="button" class="b2" data-copiar="canal">Copiar o convite</button>' : '') +
+    campo('vagas', 'Quantos jogam na hora', 'type="number" inputmode="numeric" min="0" max="5000" required', k.vagas) + campo('abreDia', 'Os outros entram em (vazio = na hora também)', 'type="date"', k.abre.slice(0, 10)) + campo('abreHora', 'A que horas', 'type="time"', k.abre.slice(11)) + '<button class="b2">Guardar</button><div class="fila">' + (k.ligado ? bt('desligar', 'Desligar') : bt('ligar', 'Ligar de novo')) + bt('novo', 'Criar outro convite') + '</div><p class="leve" style="margin-top:10px">Se criar outro, o antigo para de valer e a contagem recomeça do zero.</p>' +
+    (quem.length ? '<details><summary>' + pl(quem.length, 'pessoa entrou', 'pessoas entraram') + ' por ele</summary>' + quem.map(function (p) { return '<div class="item"><span class="cresce"><b>' + esc(p.apelido) + '</b><small>' + esc([quandoEntrou(p.entrouEm), p.paroquia, p.situacao === 'Pendente' ? 'esperando a sua aprovação' : /e$/.test(p.canal) && k.abreEm > 0 ? 'aguardando a hora' : ''].filter(String).join(', ')) + '</small></span></div>'; }).join('') + '</details>' : '<p class="leve">Ninguém entrou por ele ainda.</p>') + '</form>';
+}
+function mexerCanal(b) {
+  var op = b.dataset.canal, certeza = {novo: 'Tocar de novo: o antigo para de valer', desligar: 'Tocar de novo para desligar'}[op];
+  if (certeza && !b.dataset.certeza) { b.dataset.certeza = 1; b.textContent = certeza; return; }
+  comBotao(b, function () { return pedir('admCanal', {op: op}).then(function () { return telaPessoas({novo: 'Convite criado. Toque em Copiar o convite.', desligar: 'Convite desligado.', ligar: 'Convite ligado.'}[op]); }); });
+}
 function telaPessoas(aviso) {
   espera();
   return pedir('admPessoas').then(function (r) {
-    var par = eu.perfil === 'paroco', l = r.pessoas, bloco = function (t, f, bot, dica) { var x = l.filter(f); return x.length ? '<section class="carta"><h2>' + t + '</h2>' + (dica ? '<p class="leve">' + dica + '</p>' : '') + x.map(function (p) { return '<div class="item" style="display:block"><b>' + esc(p.apelido) + '</b><small>' + esc([p.paroquia || 'Paróquia não informada', p.pastoral, p.grupo].filter(String).join(', ')) + (p.servo === 'sim' ? ', servo do Santuário' + (p.servoEm ? ' (pelo link)' : '') : '') + (p.menor ? ', menor de 18 anos' : '') + (p.arteOk ? ', aceita sair nas artes' : '') + (p.perfil === 'coordenador' ? ', coordenação' : '') + (p.dias ? ', ' + pl(p.dias, 'dia seguido', 'dias seguidos') : '') + ', desde ' + br(p.desde) + '</small><div class="fila">' + bot(p).join('') + '</div></div>'; }).join('') + '</section>' : ''; };
+    var par = eu.perfil === 'paroco', l = r.pessoas, bloco = function (t, f, bot, dica) { var x = l.filter(f); return x.length ? '<section class="carta"><h2>' + t + '</h2>' + (dica ? '<p class="leve">' + dica + '</p>' : '') + x.map(function (p) { return '<div class="item" style="display:block"><b>' + esc(p.apelido) + '</b><small>' + esc([p.paroquia || 'Paróquia não informada', p.pastoral, p.grupo].filter(String).join(', ')) + (p.servo === 'sim' ? ', servo do Santuário' + (p.servoEm ? ' (pelo link)' : '') : '') + (p.canal ? ', veio do canal' + (r.canal && r.canal.abreEm > 0 && /e$/.test(p.canal) ? ' e aguarda a hora' : '') : '') + (p.menor ? ', menor de 18 anos' : '') + (p.arteOk ? ', aceita sair nas artes' : '') + (p.perfil === 'coordenador' ? ', coordenação' : '') + (p.dias ? ', ' + pl(p.dias, 'dia seguido', 'dias seguidos') : '') + ', desde ' + br(p.desde) + '</small><div class="fila">' + bot(p).join('') + '</div></div>'; }).join('') + '</section>' : ''; };
     var b = function (p, a, n) { return '<button class="b2 peq" data-pessoa="' + esc(p.id) + '" data-a="' + a + '">' + n + '</button>'; };
-    mostrar('<div class="carta"><h2>Pessoas</h2><p>' + pl(l.length, 'cadastro', 'cadastros') + '.</p>' + RECADO + '<div id="cod"></div></div>' + (par && r.linkServos ? cartaoLink(r.linkServos, l) : '') + bloco('Esperando aprovação', function (p) { return p.situacao === 'Pendente'; }, function (p) { return [b(p, 'aprovar', 'Aprovar'), b(p, 'remover', 'Recusar')]; }) +
+    mostrar('<div class="carta"><h2>Pessoas</h2><p>' + pl(l.length, 'cadastro', 'cadastros') + '.</p>' + RECADO + '<div id="cod"></div></div>' + (par && r.canal ? cartaoCanal(r.canal, l) : '') + (par && r.linkServos ? cartaoLink(r.linkServos, l) : '') + bloco('Esperando aprovação', function (p) { return p.situacao === 'Pendente'; }, function (p) { return [b(p, 'aprovar', 'Aprovar'), b(p, 'remover', 'Recusar')]; }) +
       bloco('Dizem que são servos', function (p) { return p.servo === 'pedido' && p.situacao === 'Ativo'; }, function (p) { return [b(p, 'servo', 'Confirmar servo'), b(p, 'naoservo', 'Não é servo')]; }) +
       bloco('Esqueceram a senha', function (p) { return p.pedidoSenha; }, function (p) { return [b(p, 'senha', 'Dar um código'), b(p, 'pausar', 'Pausar')]; }, 'Antes de dar o código, pergunte no direct a paróquia, a pastoral e quando a pessoa se cadastrou. Compare com o que está aqui.') +
       bloco('Participantes', function (p) { return p.situacao === 'Ativo' && !p.pedidoSenha; }, function (p) { return [b(p, 'senha', 'Dar código de senha'), b(p, 'pausar', 'Pausar')].concat(p.servo === 'sim' ? [b(p, 'naoservo', 'Tirar dos servos')] : []).concat(p.arteOk ? [b(p, 'tirarArte', 'Tirar das artes')] : []).concat(par && !p.menor ? [p.perfil === 'coordenador' ? b(p, 'participante', 'Tirar da coordenação') : b(p, 'coordenador', 'Pôr na coordenação')] : []).concat(par && eu.grupos.length ? ['<select data-grupo="' + esc(p.id) + '" aria-label="Grupo de ' + esc(p.apelido) + '" style="width:auto;min-height:44px;padding:6px 10px">' + [''].concat(eu.grupos).map(function (g) { return '<option value="' + esc(g) + '"' + (g === p.grupo ? ' selected' : '') + '>' + (esc(g) || 'Sem grupo') + '</option>'; }).join('') + '</select>'] : []); }) +
@@ -966,7 +1025,7 @@ var TELAS = {inicio: telaInicio, servos: telaServos, dia: telaDia, entrada: tela
 document.addEventListener('click', function (ev) {
   var b = ev.target.closest('button'); if (!b) return; var d = b.dataset;
   if (d.v) TELAS[d.v](); else if (d.guia) guia(Number(d.guia)); else if (d.jogar) jogar(d.jogar); else if ('op' in d) responder(Number(d.op)); else if ('proxima' in d) proxima(b); else if (d.nivel) sortear(d.nivel, b); else if ('dica' in d) pedirDica(b); else if ('recomecar' in d) comBotao(b, function () { return pedir('recomecar').then(telaInicio); }, 'Recomeçando…');
-  else if (d.aba) telaColocacao(d.aba, d.per, '', d.edicao); else if (d.amigo) acaoAmigo(b); else if ('guardei' in d) aoGuardar(); else if (d.sugestao) telaConferir(d.sugestao); else if (d.recusar) comBotao(b, function () { return pedir('admSugestao', {id: d.recusar, decisao: 'recusar', motivo: v('motivo')}).then(function () { return telaSugestoes('Sugestão recusada.'); }); }); else if (d.vistas) { guarda.por('quizAprovadas', vistas().concat(d.vistas.split(',')).filter(String).slice(-50).join(), true); b.closest('section').remove(); } else if (d.tirarcredito) comBotao(b, function () { return pedir('tirarCredito', {id: d.tirarcredito}).then(function () { return telaSugerir('Pronto. O seu nome não aparece mais nessa pergunta.'); }); }); else if (d.resolvido) comBotao(b, function () { return pedir('admProblema', {id: d.resolvido}).then(function () { return telaProblemas('Marcado como resolvido.'); }); }); else if (d.acol) telaAdmColocacao(d.acol); else if (d.missao) telaAdmMissao(d.missao); else if (d.editar) telaEditar(d.editar, d.m); else if (d.pessoa) acaoPessoa(b); else if (d.link) mexerLink(b); else if ('naoservo' in d) { largarLink(); if (eu) telaInicio(); else telaEntrada(); }
+  else if (d.aba) telaColocacao(d.aba, d.per, '', d.edicao); else if (d.amigo) acaoAmigo(b); else if ('guardei' in d) aoGuardar(); else if (d.sugestao) telaConferir(d.sugestao); else if (d.recusar) comBotao(b, function () { return pedir('admSugestao', {id: d.recusar, decisao: 'recusar', motivo: v('motivo')}).then(function () { return telaSugestoes('Sugestão recusada.'); }); }); else if (d.vistas) { guarda.por('quizAprovadas', vistas().concat(d.vistas.split(',')).filter(String).slice(-50).join(), true); b.closest('section').remove(); } else if (d.tirarcredito) comBotao(b, function () { return pedir('tirarCredito', {id: d.tirarcredito}).then(function () { return telaSugerir('Pronto. O seu nome não aparece mais nessa pergunta.'); }); }); else if (d.resolvido) comBotao(b, function () { return pedir('admProblema', {id: d.resolvido}).then(function () { return telaProblemas('Marcado como resolvido.'); }); }); else if (d.acol) telaAdmColocacao(d.acol); else if (d.missao) telaAdmMissao(d.missao); else if (d.editar) telaEditar(d.editar, d.m); else if (d.pessoa) acaoPessoa(b); else if (d.link) mexerLink(b); else if (d.canal) mexerCanal(b); else if ('naoservo' in d) { largarLink(); if (eu) telaInicio(); else telaEntrada(); }
   else if (d.formato) { arte.formato = d.formato; refazerArte(); } else if ('compartilhar' in d) compartilhar(); else if (d.copiar) copiar(d.copiar); else if ('trocar' in d) arte.trocar(); else if ('voltararte' in d) arte.voltar(); else if (d.distintivo) arteDistintivo(d.distintivo);
   else if (d.arte) { if (d.arte === 'resultado') arteResultado(); else if (d.arte === 'desafio') arteDesafio(0); else if (d.arte === 'dias') arteDias(); else comBotao(b, function () { return fazerArteParoco(d.arte); }); }
   else if ('sair' in d) comBotao(b, function () { return pedir('sair').catch(function () {}).then(function () { eu = null; guarda.por('quizToken', ''); telaEntrada(); }); });
@@ -978,7 +1037,8 @@ document.addEventListener('submit', function (ev) {
   if ($('#senha2') && f.contains($('#senha2')) && v('senha') !== v('senha2')) return recado('As duas senhas estão diferentes.');
   comBotao(b, function () {
     if (a === 'entrar') return pedir(a, {apelido: v('apelido'), senha: v('senha'), aparelhos: selos(), token: ''}).then(function (r) { return entrou(r, v('fica')); });
-    if (a === 'cadastrar') return pedir(a, Object.assign(lerFe(), linkServos ? {linkServos: linkServos} : {}, {apelido: v('apelido'), email: v('email'), redeOk: v('redeOk'), grupo: v('grupo'), menor: v('idade') ? v('idade') === 's' : null, responsavelOk: v('responsavelOk'), arteOk: v('arteOk'), senha: v('senha'), site: v('site'), token: ''})).then(function (r) { if (!r.pendente) return entrou(r); largarLink(); telaGuardar(r.recuperacao, function () { mostrar('<section class="carta"><h2>Cadastro enviado</h2><p>Falta só a aprovação. Depois dela, entre com ' + esc(r.apelido) + ' e a senha que você criou.</p><button class="b1" data-v="entrada">Entendi</button></section>'); }); });
+    if (a === 'cadastrar') return pedir(a, Object.assign(lerFe(), linkServos ? {linkServos: linkServos} : linkCanal ? {canal: linkCanal} : {}, {apelido: v('apelido'), email: v('email'), redeOk: v('redeOk'), grupo: v('grupo'), menor: v('idade') ? v('idade') === 's' : null, responsavelOk: v('responsavelOk'), arteOk: v('arteOk'), senha: v('senha'), site: v('site'), token: ''})).then(function (r) { if (!r.pendente) return entrou(r); largarLink(); telaGuardar(r.recuperacao, function () { mostrar('<section class="carta"><h2>Cadastro enviado</h2><p>Falta só a aprovação. Depois dela, entre com ' + esc(r.apelido) + ' e a senha que você criou.</p><button class="b1" data-v="entrada">Entendi</button></section>'); }); }).catch(function (e) { if (e.semVaga) return telaSemVaga(); throw e; });
+    if (a === 'ajustarCanal') return pedir('admCanal', {op: 'ajustar', vagas: Number(v('vagas')), abre: v('abreDia') ? v('abreDia') + (v('abreHora') ? ' ' + v('abreHora').slice(0, 5) : '') : ''}).then(function () { return telaPessoas('Convite ajustado.'); });
     if (a === 'virarServo') return pedir(a, {linkServos: linkServos, feOk: v('feServo')}).then(function (r) { largarLink(); telaServoPronto(r.servo === 'sim' ? 'Você está entre os servos!' : 'Pedido enviado', r.servo === 'sim' ? SERVO_SIM : SERVO_ESPERA); });
     if (a === 'codigoEmail') return pedir(a, {apelido: v('apelido')}).then(function (r) { recado(r.recado, true); });
     if (a === 'amigoPedir') return pedir(a, {apelido: v('amigo')}).then(function (r) { return telaAmigos('', r.aceito ? 'Agora vocês são amigos de Quiz!' : 'Pedido enviado. Agora falta ele aceitar.'); });
@@ -994,7 +1054,7 @@ document.addEventListener('submit', function (ev) {
     if (a === 'trocarSenha') return pedir(a, {atual: v('atual'), senha: v('senha')}).then(function () { f.reset(); recado('Senha trocada. Nos outros celulares será preciso entrar de novo.', true); });
     if (a === 'autorizarArte') return pedir(a, {valor: !eu.arteOk, responsavelOk: v('respArte')}).then(function (r) { eu.arteOk = r.arteOk; telaMeu(); recado('Pronto.', true); });
     if (a === 'apagarConta') return pedir(a, {senha: v('senhaFim')}).then(function () { eu = null; guarda.por('quizToken', ''); telaEntrada(); recado('O seu cadastro foi apagado.', true); });
-    if (a === 'admSalvarMissao') return pedir(a, {missao: {id: f.dataset.id, titulo: v('titulo'), trilha: v('trilha'), descricao: v('descricao'), tipo: v('tipo'), edicao: v('edicao'), inicio: v('inicio'), fim: v('fim')}}).then(function (r) { return pedir('admPerguntas').then(function (x) { adm = x; telaAdmMissao(r.id, 'Missão salva.'); }); });
+    if (a === 'admSalvarMissao') return pedir(a, {missao: {id: f.dataset.id, titulo: v('titulo'), trilha: v('trilha'), descricao: v('descricao'), tipo: v('tipo'), edicao: v('edicao'), sorteio: v('sorteio'), inicio: v('inicio') + (v('inicio') && v('hora') ? ' ' + v('hora').slice(0, 5) : ''), fim: v('fim')}}).then(function (r) { return pedir('admPerguntas').then(function (x) { adm = x; telaAdmMissao(r.id, 'Missão salva.'); }); });
     if (a === 'admSalvarPergunta') return pedir(a, {pergunta: Object.assign(lerPergunta(), {id: f.dataset.id, missao: f.dataset.m, semCredito: v('semCredito') === true}, $('#diaMarcado') ? {dia: v('diaMarcado')} : {})}).then(function () { return pedir('admPerguntas').then(function (x) { adm = x; telaAdmMissao(f.dataset.m, 'Pergunta salva.'); }); });
     if (a === 'admImportar') return pedir(a, {texto: v('texto')}).then(function (r) { return pedir('admPerguntas').then(function (x) { adm = x; telaAdmMissao(r.missao, pl(r.quantas, 'pergunta entrou', 'perguntas entraram') + ' em revisão.'); }); });
     if (a === 'admConfig') { var o = {}; f.querySelectorAll('input,select').forEach(function (e) { o[e.id] = e.value; }); return pedir(a, {valores: o}).then(function () { return telaAjustes('Ajustes salvos.'); }); }
@@ -1010,10 +1070,10 @@ function vestirDia(iso) { // cor, desenho e frase do dia
 }
 (function () {
   vestirDia(window.QUIZ_DIA || new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Sao_Paulo'}).format(new Date())); rodape(); espera();
-  pedir('config', linkServos ? {linkServos: linkServos} : {}).then(function (r) {
+  pedir('config', linkServos ? {linkServos: linkServos} : linkCanal ? {canal: linkCanal} : {}).then(function (r) {
     publico = r; rodape(); $('#nome').textContent = document.title = r.nomeQuiz;
     if (linkServos && !r.servos) { largarLink(); return telaServoPronto(SERVOS_T, 'Este link não vale mais. Peça o novo a quem o enviou. Você também pode entrar no Quiz normalmente.'); }
-    if (guarda.ler('quizToken')) return telaInicio(); if (linkServos) return telaServos(); if (location.hash === '#paroco') telaPrimeiro(); else if (/^#senha=/.test(location.hash)) { telaCodigo(); $('#apelido').value = decodeURIComponent(location.hash.slice(7)); $('#codigo').focus(); } else telaEntrada();
+    if (guarda.ler('quizToken')) return telaInicio(); if (linkServos) return telaServos(); if (linkCanal) return telaCanal(); if (location.hash === '#paroco') telaPrimeiro(); else if (/^#senha=/.test(location.hash)) { telaCodigo(); $('#apelido').value = decodeURIComponent(location.hash.slice(7)); $('#codigo').focus(); } else telaEntrada();
   })
     .catch(function (e) { mostrar('<div class="carta">' + RECADO + '<button class="b1" onclick="location.reload()">Tentar de novo</button></div>'); recado(e.message); });
 })();

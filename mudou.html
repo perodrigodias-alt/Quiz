@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O Quiz mudou de endereço</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="icone.png">
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fbf6ec;color:#2a1714;font:18px/1.45 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;text-align:center}
+main{max-width:340px;padding:24px}
+img{width:96px;height:96px;border-radius:50%}
+h1{font-size:24px;line-height:1.25;margin:18px 0 8px}
+a{display:block;margin-top:22px;padding:15px;border-radius:14px;background:#1f3f7a;color:#fff;font-weight:600;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<img src="icone.png" alt="">
+<h1>O Quiz mudou de endereço</h1>
+<p>Levando você para <b>padredoquiz.com.br</b>. Os seus pontos vão junto.</p>
+<a id="ir" href="https://padredoquiz.com.br/">Abrir o Quiz</a>
+</main>
+<script>
+// Fica no endereço antigo. Leva a pessoa para o novo com o link que ela abriu (canal, servos, convite de um amigo) e, se ela já estava dentro, com uma passagem de uso único
+// dada pelo servidor (passar_, em Acesso.gs), para não digitar a senha outra vez. Se algo falhar, vai assim mesmo, e a pessoa entra com a senha.
+(function () {
+  var NOVO = 'https://padredoquiz.com.br/', SERVIDOR = 'https://script.google.com/macros/s/AKfycbyOXWkUaFyE4Uaju3mLezkbFPaX1DPvJ85Xd1JncVP-h4WrnkKcIi_tpeg9OoUuzU9WSA/exec', foi = false;
+  function ler(k) { try { return localStorage.getItem(k) || sessionStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function esquecer(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} }
+  var link = /^#(canal|servos|amigo)=[A-Za-z0-9]{6,30}$|^#senha=|^#paroco$/.test(location.hash) ? location.hash.slice(1) : '', token = ler('quizParoco') || ler('quizToken'), fica = false;
+  if (!link && ler('quizServos')) link = 'servos=' + ler('quizServos');
+  try { fica = !!localStorage.getItem('quizToken'); } catch (e) {}
+  function endereco(passagem) { var r = [passagem ? 'entrada=' + passagem : '', link].filter(Boolean).join('&'); return NOVO + (r ? '#' + r : ''); }
+  function vai(passagem) { if (foi) return; foi = true; location.replace(endereco(passagem)); }
+  document.getElementById('ir').href = endereco('');
+  if (!token) return vai('');
+  setTimeout(function () { vai(''); }, 20000);
+  (function pede(vez) {
+    var outra = function () { if (vez < 4) setTimeout(function () { pede(vez + 1); }, 800 + Math.random() * 1700); else vai(''); };
+    fetch(SERVIDOR, {method: 'POST', body: JSON.stringify({acao: 'passar', token: token, fica: fica, guia: ler('quizGuia'), vistas: ler('quizAprovadas'), convite: ler('quizConvite'), pegou: ler('quizPegou')})}).then(function (r) { return r.json(); }).then(function (r) {
+      if (r.ok) return vai(r.passagem);
+      if (r.cheio) return outra();
+      if (r.sair) ['quizToken', 'quizParoco'].forEach(esquecer); // a entrada antiga já acabou: ou venceu, ou a pessoa já passou para o novo
+      vai('');
+    }).catch(outra);
+  })(0);
+})();
+</script>
+</body>
+</html>
